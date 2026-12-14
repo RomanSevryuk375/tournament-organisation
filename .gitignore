@@ -1,0 +1,58 @@
+# Visual Studio / User-specific files
+.vs/
+.vscode/
+.idea/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+*.userprefs
+*.rsuser
+*.csproj.user
+*.vbproj.user
+*.fsproj.user
+*.sln.iml
+*.Generated.vssettings*
+
+# Build results
+[Bb]in/
+[Oo]bj/
+[Ll]og/
+[Ll]ogs/
+*.log
+*.pdb
+*.mdb
+*.cache
+*.ilk
+*.exp
+*.lib
+*.iobj
+*.ipdb
+*.publish/
+
+# Testing & coverage
+TestResults/
+*.trx
+*.coverage
+*.coveragexml
+*.coverlet
+
+# NuGet & frontend dependencies
+packages/
+*.nupkg
+*.snupkg
+*.nuget.props
+*.nuget.targets
+node_modules/
+bower_components/
+jspm_packages/
+
+# OS & temp files
+.DS_Store
+Thumbs.db
+desktop.ini
+*~
+*.tmp
+*.temp
+*.bak
+*.swp

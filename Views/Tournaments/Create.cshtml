@@ -1,0 +1,111 @@
+@model TournamentApp.Models.Tournament
+
+@{
+    ViewData["Title"] = "Создать турнир";
+}
+
+<div class="row">
+    <div class="col-md-8 offset-md-2">
+        <div class="card">
+            <div class="card-header">
+                <h2 class="text-center">Создать новый турнир</h2>
+            </div>
+            <div class="card-body">
+                <form asp-action="Create" method="post">
+                    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+                    
+                    <div class="mb-3">
+                        <label asp-for="Name" class="form-label">Название турнира *</label>
+                        <input asp-for="Name" class="form-control" placeholder="Введите название турнира" />
+                        <span asp-validation-for="Name" class="text-danger"></span>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label asp-for="StartDate" class="form-label">Дата начала *</label>
+                                <input asp-for="StartDate" class="form-control" type="date" value="@DateTime.Today.ToString("yyyy-MM-dd")" />
+                                <span asp-validation-for="StartDate" class="text-danger"></span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label asp-for="MatchesPerOpponent" class="form-label">Количество встреч между участниками *</label>
+                        <select asp-for="MatchesPerOpponent" class="form-select">
+                            <option value="1">1 встреча</option>
+                            <option value="2">2 встречи</option>
+                            <option value="3">3 встречи</option>
+                            <option value="4">4 встречи</option>
+                            <option value="5">5 встреч</option>
+                        </select>
+                        <span asp-validation-for="MatchesPerOpponent" class="text-danger"></span>
+                        <div class="form-text">Укажите количество матчей между каждой парой участников</div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label asp-for="Description" class="form-label">Описание</label>
+                        <textarea asp-for="Description" class="form-control" rows="3" placeholder="Описание турнира (необязательно)"></textarea>
+                        <span asp-validation-for="Description" class="text-danger"></span>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Участники и их команды * (от 3 до 5)</label>
+                        <div class="row">
+                            @foreach (var participant in ViewBag.Participants)
+                            {
+                                <div class="col-md-12 mb-2">
+                                    <div class="input-group">
+                                        <div class="input-group-text">
+                                            <input class="form-check-input mt-0" type="checkbox" 
+                                                name="participantIds" value="@participant.Id" 
+                                                id="participant_@participant.Id" 
+                                                onchange="document.getElementById('team_@participant.Id').disabled = !this.checked;" />
+                                        </div>
+                                        <label class="input-group-text" for="participant_@participant.Id" style="width: 200px;">
+                                            @participant.Name
+                                        </label>
+                                        <input type="text" class="form-control" 
+                                            name="teamNames[@participant.Id]" 
+                                            id="team_@participant.Id" 
+                                            placeholder="Введите название команды..." disabled required />
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                        <div class="form-text">Выберите от 3 до 5 участников и пропишите команду каждому</div>
+                    </div>
+                    
+                    <div class="d-flex justify-content-between">
+                        <a asp-action="Index" class="btn btn-secondary">
+                            <i class="bi bi-arrow-left"></i> Назад к списку
+                        </a>
+                        <button type="submit" class="btn btn-success">
+                            <i class="bi bi-check-circle"></i> Создать турнир
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    @{await Html.RenderPartialAsync("_ValidationScriptsPartial");}
+    
+    <script>
+        $('form').on('submit', function(e) {
+            var checkedParticipants = $('input[name="participantIds"]:checked').length;
+            if (checkedParticipants < 3) {
+                alert('Выберите минимум 3 участника');
+                e.preventDefault();
+                return false;
+            }
+            if (checkedParticipants > 5) {
+                alert('Выберите максимум 5 участников');
+                e.preventDefault();
+                return false;
+            }
+        });
+    </script>
+} 
