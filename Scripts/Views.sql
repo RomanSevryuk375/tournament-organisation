@@ -6,6 +6,8 @@ SELECT
     t.StartDate, 
     t.EndDate, 
     t.Description, 
+    t.Type, 
+    t.Gender, 
     t.MatchesPerOpponent, 
     t.IsCompleted, 
     t.PlayoffGenerated, 

@@ -4,6 +4,7 @@ AS
 BEGIN
     SELECT 
         t.Id, t.Name, t.StartDate, t.EndDate, t.Description, 
+        t.Type, t.Gender,
         t.MatchesPerOpponent, t.IsCompleted, t.PlayoffGenerated, t.WinnerId, t.CreatedAt,
         p.Id as ParticipantId, p.Name as ParticipantName, p.Email as ParticipantEmail, 
         p.Phone as ParticipantPhone, p.CreatedAt as ParticipantCreatedAt,
@@ -25,6 +26,7 @@ BEGIN
 
     SELECT 
         t.Id, t.Name, t.StartDate, t.EndDate, t.Description, 
+        t.Type, t.Gender,
         t.MatchesPerOpponent, t.IsCompleted, t.PlayoffGenerated, t.WinnerId, t.CreatedAt,
         pw.Name as WinnerName
     FROM Tournaments t
@@ -50,17 +52,19 @@ GO
 
 
 CREATE OR ALTER PROCEDURE sp_CreateTournament
-    @Name NVARCHAR(100),
+    @Name NVARCHAR(100) = NULL,
     @StartDate DATETIME,
     @EndDate DATETIME = NULL,
     @Description NVARCHAR(MAX) = NULL,
+    @Type INT = 0,
+    @Gender INT = 0,
     @MatchesPerOpponent INT = 1
 AS
 BEGIN
     DECLARE @TournamentId INT
     
-    INSERT INTO Tournaments (Name, StartDate, EndDate, Description, MatchesPerOpponent, IsCompleted, PlayoffGenerated, CreatedAt)
-    VALUES (@Name, @StartDate, @EndDate, @Description, @MatchesPerOpponent, 0, 0, GETDATE())
+    INSERT INTO Tournaments (Name, StartDate, EndDate, Description, Type, Gender, MatchesPerOpponent, IsCompleted, PlayoffGenerated, CreatedAt)
+    VALUES (@Name, @StartDate, @EndDate, @Description, @Type, @Gender, @MatchesPerOpponent, 0, 0, GETDATE())
     
     SET @TournamentId = SCOPE_IDENTITY()
     
@@ -119,17 +123,21 @@ GO
 
 CREATE OR ALTER PROCEDURE sp_UpdateTournament
     @TournamentId INT,
-    @Name NVARCHAR(100),
+    @Name NVARCHAR(100) = NULL,
     @StartDate DATETIME,
     @EndDate DATETIME = NULL,
-    @Description NVARCHAR(MAX) = NULL
+    @Description NVARCHAR(MAX) = NULL,
+    @Type INT = 0,
+    @Gender INT = 0
 AS
 BEGIN
     UPDATE Tournaments 
     SET Name = @Name, 
         StartDate = @StartDate, 
         EndDate = @EndDate, 
-        Description = @Description
+        Description = @Description,
+        Type = @Type,
+        Gender = @Gender
     WHERE Id = @TournamentId
     
     SELECT @@ROWCOUNT as RowsAffected
@@ -507,95 +515,6 @@ BEGIN
     END
     
     DROP TABLE #PlayoffMatches
-END
-GO 
-
-
-CREATE OR ALTER PROCEDURE sp_AutoCompleteTournament
-    @TournamentId INT
-AS
-BEGIN
-    DECLARE @WinnerId INT = NULL;
-    DECLARE @IsCompleted BIT = 0;
-    
-
-    SELECT @IsCompleted = IsCompleted FROM Tournaments WHERE Id = @TournamentId;
-    IF @IsCompleted = 1 RETURN;
-    
-
-    SELECT @WinnerId = CASE 
-        WHEN HomeScore > AwayScore THEN HomeParticipantId
-        WHEN AwayScore > HomeScore THEN AwayParticipantId
-        ELSE NULL
-    END
-    FROM Matches 
-    WHERE TournamentId = @TournamentId 
-        AND Type = 2 
-        AND IsCompleted = 1 
-        AND HomeScore IS NOT NULL 
-        AND AwayScore IS NOT NULL
-        AND HomeScore <> AwayScore;
-    
-
-    IF @WinnerId IS NULL
-    BEGIN
-        SELECT TOP 1 @WinnerId = ParticipantId 
-        FROM vw_TournamentStandings 
-        WHERE TournamentId = @TournamentId 
-        ORDER BY Points DESC, GoalDifference DESC, GoalsFor DESC;
-    END
-    
-
-    IF @WinnerId IS NOT NULL
-    BEGIN
-        UPDATE Tournaments 
-        SET IsCompleted = 1, WinnerId = @WinnerId 
-        WHERE Id = @TournamentId;
-    END
-END
-GO
-
-
-CREATE OR ALTER TRIGGER tr_AutoCompleteTournament
-ON Matches
-AFTER UPDATE
-AS
-BEGIN
-    SET NOCOUNT ON;
-    
-    IF EXISTS (
-        SELECT 1 
-        FROM inserted i
-        INNER JOIN deleted d ON i.Id = d.Id
-        WHERE i.Type = 2 
-            AND i.IsCompleted = 1 
-            AND d.IsCompleted = 0
-            AND i.HomeScore IS NOT NULL 
-            AND i.AwayScore IS NOT NULL
-    )
-    BEGIN
-
-        DECLARE @TournamentId INT;
-        DECLARE tournament_cursor CURSOR FOR
-        SELECT DISTINCT i.TournamentId
-        FROM inserted i
-        INNER JOIN deleted d ON i.Id = d.Id
-        WHERE i.Type = 2 
-            AND i.IsCompleted = 1 
-            AND d.IsCompleted = 0;
-        
-        OPEN tournament_cursor;
-        FETCH NEXT FROM tournament_cursor INTO @TournamentId;
-        
-        WHILE @@FETCH_STATUS = 0
-        BEGIN
-            EXEC sp_AutoCompleteTournament @TournamentId;
-            FETCH NEXT FROM tournament_cursor INTO @TournamentId;
-        END
-        
-        CLOSE tournament_cursor;
-        DEALLOCATE tournament_cursor;
-    END
 END
 GO 
 

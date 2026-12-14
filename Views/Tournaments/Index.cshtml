@@ -57,6 +57,10 @@ else
                             <p class="card-text">@tournament.Description</p>
                         }
                         <p class="card-text">
+                            <span class="badge bg-secondary me-1">@Html.DisplayFor(_ => tournament.Type)</span>
+                            <span class="badge bg-info text-dark">@Html.DisplayFor(_ => tournament.Gender)</span>
+                        </p>
+                        <p class="card-text">
                             <small class="text-muted">
                                 <i class="bi bi-people"></i> @tournament.TournamentParticipants.Count участников
                             </small>

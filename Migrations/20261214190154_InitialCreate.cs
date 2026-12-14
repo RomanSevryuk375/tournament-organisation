@@ -1,12 +1,15 @@
-﻿using System;
+using System;
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
 namespace TournamentApp.Migrations
 {
+    /// <inheritdoc />
     public partial class InitialCreate : Migration
     {
+        /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.CreateTable(
@@ -31,16 +34,27 @@ namespace TournamentApp.Migrations
                 {
                     Id = table.Column<int>(type: "int", nullable: false)
                         .Annotation("SqlServer:Identity", "1, 1"),
-                    Name = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
+                    Name = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: true),
                     StartDate = table.Column<DateTime>(type: "datetime2", nullable: false),
                     EndDate = table.Column<DateTime>(type: "datetime2", nullable: true),
                     Description = table.Column<string>(type: "nvarchar(max)", nullable: true),
+                    Type = table.Column<int>(type: "int", nullable: false),
+                    Gender = table.Column<int>(type: "int", nullable: false),
+                    MatchesPerOpponent = table.Column<int>(type: "int", nullable: false),
                     IsCompleted = table.Column<bool>(type: "bit", nullable: false),
+                    PlayoffGenerated = table.Column<bool>(type: "bit", nullable: false),
+                    WinnerId = table.Column<int>(type: "int", nullable: true),
                     CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false)
                 },
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_Tournaments", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_Tournaments_Participants_WinnerId",
+                        column: x => x.WinnerId,
+                        principalTable: "Participants",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.SetNull);
                 });
 
             migrationBuilder.CreateTable(
@@ -56,6 +70,7 @@ namespace TournamentApp.Migrations
                     AwayScore = table.Column<int>(type: "int", nullable: true),
                     PlayedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
                     IsCompleted = table.Column<bool>(type: "bit", nullable: false),
+                    Type = table.Column<int>(type: "int", nullable: false),
                     CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false)
                 },
                 constraints: table =>
@@ -87,7 +102,8 @@ namespace TournamentApp.Migrations
                 {
                     TournamentId = table.Column<int>(type: "int", nullable: false),
                     ParticipantId = table.Column<int>(type: "int", nullable: false),
-                    JoinedAt = table.Column<DateTime>(type: "datetime2", nullable: false)
+                    JoinedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
+                    TeamName = table.Column<string>(type: "nvarchar(max)", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -125,10 +141,64 @@ namespace TournamentApp.Migrations
                 name: "IX_TournamentParticipants_ParticipantId",
                 table: "TournamentParticipants",
                 column: "ParticipantId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Tournaments_WinnerId",
+                table: "Tournaments",
+                column: "WinnerId");
+
+            ExecuteSqlScript(migrationBuilder, "Views.sql");
+            ExecuteSqlScript(migrationBuilder, "StoredProcedures.sql");
         }
 
+        /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            var procedureNames = new[]
+            {
+                "sp_GetAllTournaments",
+                "sp_GetTournamentById",
+                "sp_CreateTournament",
+                "sp_AddSingleTournamentParticipant",
+                "sp_CreateTournamentMatches",
+                "sp_UpdateTournament",
+                "sp_DeleteTournament",
+                "sp_GetTournamentMatches",
+                "sp_GetMatchById",
+                "sp_UpdateMatchResult",
+                "sp_GetAllParticipants",
+                "sp_CreateParticipant",
+                "sp_GetParticipantById",
+                "sp_UpdateParticipant",
+                "sp_DeleteParticipant",
+                "sp_GetTournamentStandings",
+                "sp_GetParticipantStatistics",
+                "sp_GetHeadToHeadStatistics",
+                "sp_GeneratePlayoff",
+                "sp_GenerateFinal",
+                "sp_GenerateRandomGroupResults"
+            };
+
+            foreach (var procedureName in procedureNames)
+            {
+                migrationBuilder.Sql($"DROP PROCEDURE IF EXISTS {procedureName};");
+            }
+
+            var viewNames = new[]
+            {
+                "vw_TournamentWithParticipants",
+                "vw_MatchDetails",
+                "vw_TournamentStandings",
+                "vw_ParticipantStatistics",
+                "vw_HeadToHeadStatistics",
+                "vw_PlayoffWinners"
+            };
+
+            foreach (var viewName in viewNames)
+            {
+                migrationBuilder.Sql($"DROP VIEW IF EXISTS {viewName};");
+            }
+
             migrationBuilder.DropTable(
                 name: "Matches");
 
@@ -136,10 +206,35 @@ namespace TournamentApp.Migrations
                 name: "TournamentParticipants");
 
             migrationBuilder.DropTable(
-                name: "Participants");
+                name: "Tournaments");
 
             migrationBuilder.DropTable(
-                name: "Tournaments");
+                name: "Participants");
+        }
+
+        private static void ExecuteSqlScript(MigrationBuilder migrationBuilder, string fileName)
+        {
+            var scriptPath = Path.Combine(Directory.GetCurrentDirectory(), "Scripts", fileName);
+            if (!File.Exists(scriptPath))
+            {
+                scriptPath = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "Scripts", fileName));
+            }
+
+            if (!File.Exists(scriptPath))
+            {
+                throw new FileNotFoundException($"SQL script not found: {fileName}", scriptPath);
+            }
+
+            var sqlScript = File.ReadAllText(scriptPath).Replace("\r\n", "\n");
+            var batches = Regex.Split(sqlScript, @"^\s*GO\s*$", RegexOptions.Multiline | RegexOptions.IgnoreCase);
+
+            foreach (var batch in batches)
+            {
+                if (!string.IsNullOrWhiteSpace(batch))
+                {
+                    migrationBuilder.Sql(batch.Trim());
+                }
+            }
         }
     }
 }

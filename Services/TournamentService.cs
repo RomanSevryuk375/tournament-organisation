@@ -43,10 +43,12 @@ namespace TournamentApp.Services
                     var tournament = new Tournament
                     {
                         Id = tournamentId,
-                        Name = reader.GetString("Name"),
+                        Name = reader.IsDBNull("Name") ? null : reader.GetString("Name"),
                         StartDate = reader.GetDateTime("StartDate"),
                         EndDate = reader.IsDBNull("EndDate") ? null : reader.GetDateTime("EndDate"),
                         Description = reader.IsDBNull("Description") ? null : reader.GetString("Description"),
+                        Type = (Tournament.TournamentType)reader.GetInt32("Type"),
+                        Gender = (Tournament.TeamGender)reader.GetInt32("Gender"),
                         MatchesPerOpponent = reader.GetInt32("MatchesPerOpponent"),
                         IsCompleted = reader.GetBoolean("IsCompleted"),
                         PlayoffGenerated = reader.GetBoolean("PlayoffGenerated"),
@@ -135,10 +137,12 @@ namespace TournamentApp.Services
                 tournament = new Tournament
                 {
                     Id = reader.GetInt32("Id"),
-                    Name = reader.GetString("Name"),
+                    Name = reader.IsDBNull("Name") ? null : reader.GetString("Name"),
                     StartDate = reader.GetDateTime("StartDate"),
                     EndDate = reader.IsDBNull("EndDate") ? null : reader.GetDateTime("EndDate"),
                     Description = reader.IsDBNull("Description") ? null : reader.GetString("Description"),
+                    Type = (Tournament.TournamentType)reader.GetInt32("Type"),
+                    Gender = (Tournament.TeamGender)reader.GetInt32("Gender"),
                     MatchesPerOpponent = reader.GetInt32("MatchesPerOpponent"),
                     IsCompleted = reader.GetBoolean("IsCompleted"),
                     PlayoffGenerated = reader.GetBoolean("PlayoffGenerated"),
@@ -259,10 +263,12 @@ namespace TournamentApp.Services
                 {
                     CommandType = CommandType.StoredProcedure
                 };
-                createCommand.Parameters.AddWithValue("@Name", tournament.Name);
+                createCommand.Parameters.AddWithValue("@Name", (object?)tournament.Name ?? DBNull.Value);
                 createCommand.Parameters.AddWithValue("@StartDate", tournament.StartDate);
                 createCommand.Parameters.AddWithValue("@EndDate", (object?)tournament.EndDate ?? DBNull.Value);
                 createCommand.Parameters.AddWithValue("@Description", (object?)tournament.Description ?? DBNull.Value);
+                createCommand.Parameters.AddWithValue("@Type", (int)tournament.Type);
+                createCommand.Parameters.AddWithValue("@Gender", (int)tournament.Gender);
                 createCommand.Parameters.AddWithValue("@MatchesPerOpponent", tournament.MatchesPerOpponent);
 
                 using var reader = await createCommand.ExecuteReaderAsync();
@@ -318,10 +324,12 @@ namespace TournamentApp.Services
                 CommandType = CommandType.StoredProcedure
             };
             command.Parameters.AddWithValue("@TournamentId", id);
-            command.Parameters.AddWithValue("@Name", tournament.Name);
+            command.Parameters.AddWithValue("@Name", (object?)tournament.Name ?? DBNull.Value);
             command.Parameters.AddWithValue("@StartDate", tournament.StartDate);
             command.Parameters.AddWithValue("@EndDate", (object?)tournament.EndDate ?? DBNull.Value);
             command.Parameters.AddWithValue("@Description", (object?)tournament.Description ?? DBNull.Value);
+            command.Parameters.AddWithValue("@Type", (int)tournament.Type);
+            command.Parameters.AddWithValue("@Gender", (int)tournament.Gender);
 
             using var reader = await command.ExecuteReaderAsync();
             await reader.ReadAsync();
