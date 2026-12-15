@@ -10,7 +10,7 @@ public class TournamentService(IConfiguration configuration) : ITournamentServic
     private readonly string _connectionString = configuration.GetConnectionString("DefaultConnection") ??
                            throw new ArgumentException("Connection string not found");
 
-    public async Task<List<Tournament>> GetAllTournamentsAsync()
+    public async Task<List<Tournament>> GetAllTournamentsAsync(int? participantCount = null, IReadOnlyCollection<int>? participantIds = null)
     {
         var tournaments = new List<Tournament>();
         var tournamentDict = new Dictionary<int, Tournament>();
@@ -22,6 +22,8 @@ public class TournamentService(IConfiguration configuration) : ITournamentServic
         {
             CommandType = CommandType.StoredProcedure
         };
+        command.Parameters.AddWithValue("@ParticipantCount", (object?)participantCount ?? DBNull.Value);
+        command.Parameters.AddWithValue("@ParticipantIds", participantIds is { Count: > 0 } ? string.Join(",", participantIds.Distinct()) : DBNull.Value);
 
         using var reader = await command.ExecuteReaderAsync();
         while (await reader.ReadAsync())

@@ -15,9 +15,18 @@ public class TournamentsController(
     private readonly IMatchService _matchService = matchService;
     private readonly IStatisticsService _statisticsService = statisticsService;
 
-    public async Task<IActionResult> Index()
+    public async Task<IActionResult> Index(int? participantCount, List<int>? participantIds)
     {
-        var tournaments = await _tournamentService.GetAllTournamentsAsync();
+        int? normalizedCount = participantCount is > 0 ? participantCount : null;
+        var selectedIds = participantIds?.Where(id => id > 0).Distinct().ToList() ?? [];
+
+        var tournaments = await _tournamentService.GetAllTournamentsAsync(normalizedCount, selectedIds);
+        var participants = await _participantService.GetAllParticipantsAsync();
+
+        ViewBag.Participants = participants;
+        ViewBag.SelectedParticipantCount = normalizedCount;
+        ViewBag.SelectedParticipantIds = selectedIds;
+
         return View(tournaments);
     }
 

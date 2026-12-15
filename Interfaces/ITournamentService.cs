@@ -4,7 +4,7 @@ namespace TournamentApp.Interfaces;
 
 public interface ITournamentService
 {
-    Task<List<Tournament>> GetAllTournamentsAsync();
+    Task<List<Tournament>> GetAllTournamentsAsync(int? participantCount = null, IReadOnlyCollection<int>? participantIds = null);
     Task<Tournament?> GetTournamentByIdAsync(int id);
     Task<Tournament> CreateTournamentAsync(Tournament tournament, List<int> participantIds, Dictionary<int, string> teamNames);
     Task<bool> UpdateTournamentAsync(int id, Tournament tournament);

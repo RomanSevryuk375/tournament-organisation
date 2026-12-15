@@ -1,7 +1,23 @@
 
 CREATE OR ALTER PROCEDURE sp_GetAllTournaments
+    @ParticipantCount INT = NULL,
+    @ParticipantIds NVARCHAR(MAX) = NULL
 AS
 BEGIN
+    SET NOCOUNT ON;
+
+    DECLARE @FilterIds TABLE (ParticipantId INT PRIMARY KEY);
+
+    IF @ParticipantIds IS NOT NULL AND LTRIM(RTRIM(@ParticipantIds)) <> ''
+    BEGIN
+        INSERT INTO @FilterIds (ParticipantId)
+        SELECT DISTINCT TRY_CAST(LTRIM(RTRIM(value)) AS INT)
+        FROM STRING_SPLIT(@ParticipantIds, ',')
+        WHERE TRY_CAST(LTRIM(RTRIM(value)) AS INT) IS NOT NULL;
+    END
+
+    DECLARE @RequiredCount INT = (SELECT COUNT(*) FROM @FilterIds);
+
     SELECT 
         t.Id, t.Name, t.StartDate, t.EndDate, t.Description, 
         t.Type, t.Gender,
@@ -14,6 +30,13 @@ BEGIN
     LEFT JOIN TournamentParticipants tp ON t.Id = tp.TournamentId
     LEFT JOIN Participants p ON tp.ParticipantId = p.Id
     LEFT JOIN Participants pw ON t.WinnerId = pw.Id
+    WHERE (@ParticipantCount IS NULL OR (SELECT COUNT(*) FROM TournamentParticipants tp_cnt WHERE tp_cnt.TournamentId = t.Id) = @ParticipantCount)
+      AND (@RequiredCount = 0 OR (
+            SELECT COUNT(DISTINCT tp_f.ParticipantId)
+            FROM TournamentParticipants tp_f
+            INNER JOIN @FilterIds f ON f.ParticipantId = tp_f.ParticipantId
+            WHERE tp_f.TournamentId = t.Id
+          ) = @RequiredCount)
     ORDER BY t.CreatedAt DESC
 END
 GO
