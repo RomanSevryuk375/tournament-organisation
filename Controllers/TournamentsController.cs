@@ -8,12 +8,14 @@ public class TournamentsController(
     ITournamentService tournamentService,
     IParticipantService participantService,
     IMatchService matchService,
-    IStatisticsService statisticsService) : Controller
+    IStatisticsService statisticsService,
+    ITeamService teamService) : Controller
 {
     private readonly ITournamentService _tournamentService = tournamentService;
     private readonly IParticipantService _participantService = participantService;
     private readonly IMatchService _matchService = matchService;
     private readonly IStatisticsService _statisticsService = statisticsService;
+    private readonly ITeamService _teamService = teamService;
 
     public async Task<IActionResult> Index(int? participantCount, List<int>? participantIds)
     {
@@ -32,8 +34,7 @@ public class TournamentsController(
 
     public async Task<IActionResult> Create()
     {
-        var participants = await _participantService.GetAllParticipantsAsync();
-        ViewBag.Participants = participants;
+        await PopulateCreateViewDataAsync();
         return View(new Tournament());
     }
 
@@ -51,8 +52,14 @@ public class TournamentsController(
             if (participantIds == null || participantIds.Count < 3 || participantIds.Count > 5)
             {
                 ModelState.AddModelError("", "Выберите от 3 до 5 участников");
-                var participants = await _participantService.GetAllParticipantsAsync();
-                ViewBag.Participants = participants;
+                await PopulateCreateViewDataAsync();
+                return View(tournament);
+            }
+
+            if (participantIds.Any(id => !teamNames.TryGetValue(id, out var teamName) || string.IsNullOrWhiteSpace(teamName)))
+            {
+                ModelState.AddModelError("", "Выберите команду из справочника для каждого участника");
+                await PopulateCreateViewDataAsync();
                 return View(tournament);
             }
 
@@ -67,9 +74,15 @@ public class TournamentsController(
             }
         }
 
-        var allParticipants = await _participantService.GetAllParticipantsAsync();
-        ViewBag.Participants = allParticipants;
+        await PopulateCreateViewDataAsync();
         return View(tournament);
+    }
+
+    private async Task PopulateCreateViewDataAsync()
+    {
+        ViewBag.Participants = await _participantService.GetAllParticipantsAsync();
+        ViewBag.Teams = await _teamService.GetAllTeamsWithLeagueAsync();
+        ViewBag.Leagues = await _teamService.GetAllLeaguesWithCountryAsync();
     }
 
     public async Task<IActionResult> Details(int id)

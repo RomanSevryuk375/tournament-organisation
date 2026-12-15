@@ -131,9 +131,49 @@ public class TeamService(TournamentDbContext context) : ITeamService
             .FirstOrDefaultAsync(t => t.Id == id);
     }
 
+    public Task<List<Team>> GetAllTeamsWithLeagueAsync()
+    {
+        return _context.Teams
+            .Include(t => t.League)
+            .ThenInclude(l => l!.Country)
+            .OrderBy(t => t.Name)
+            .AsNoTracking()
+            .ToListAsync();
+    }
+
+    public Task<List<League>> GetAllLeaguesWithCountryAsync()
+    {
+        return _context.Leagues
+            .Include(l => l.Country)
+            .OrderBy(l => l.Country!.Name)
+            .ThenBy(l => l.Name)
+            .AsNoTracking()
+            .ToListAsync();
+    }
+
     public async Task<Team> CreateTeamAsync(Team team)
     {
         team.Name = team.Name.Trim();
+        _context.Teams.Add(team);
+        await _context.SaveChangesAsync();
+        return team;
+    }
+
+    public async Task<Team> QuickCreateTeamAsync(int leagueId, string teamName, decimal stars)
+    {
+        var league = await _context.Leagues
+            .Include(l => l.Country)
+            .FirstOrDefaultAsync(l => l.Id == leagueId)
+            ?? throw new InvalidOperationException("Выбранная лига не найдена.");
+
+        var team = new Team
+        {
+            Name = teamName.Trim(),
+            Stars = stars,
+            LeagueId = league.Id,
+            League = league
+        };
+
         _context.Teams.Add(team);
         await _context.SaveChangesAsync();
         return team;

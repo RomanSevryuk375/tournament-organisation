@@ -17,6 +17,47 @@ public class TeamsController(ITeamService teamService) : Controller
         return View(countries);
     }
 
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> QuickCreate([FromBody] QuickCreateTeamRequest? request)
+    {
+        if (request == null || request.LeagueId <= 0)
+        {
+            return BadRequest(new { error = "Выберите лигу." });
+        }
+
+        var teamName = request.TeamName?.Trim() ?? string.Empty;
+        if (string.IsNullOrEmpty(teamName) || teamName.Length > 100)
+        {
+            return BadRequest(new { error = "Введите название команды (до 100 символов)." });
+        }
+
+        if (!_teamService.IsValidStars(request.Stars))
+        {
+            return BadRequest(new { error = "Количество звёзд должно быть от 0.5 до 5.0 с шагом 0.5." });
+        }
+
+        try
+        {
+            var created = await _teamService.QuickCreateTeamAsync(request.LeagueId, teamName, request.Stars);
+
+            return Ok(new
+            {
+                id = created.Id,
+                name = created.Name,
+                stars = created.Stars,
+                leagueId = created.LeagueId,
+                leagueName = created.League?.Name ?? string.Empty,
+                countryName = created.League?.Country?.Name ?? string.Empty,
+                gender = (int)(created.League?.Gender ?? Tournament.TeamGender.Men)
+            });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+    }
+
     #region Country CRUD
 
     public IActionResult CreateCountry(Tournament.TeamGender gender = Tournament.TeamGender.Men)
@@ -346,4 +387,6 @@ public class TeamsController(ITeamService teamService) : Controller
         ViewBag.SelectedGender = gender;
         ViewBag.IsEdit = isEdit;
     }
+
+    public record QuickCreateTeamRequest(int LeagueId, string TeamName, decimal Stars);
 }

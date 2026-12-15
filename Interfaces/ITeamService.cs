@@ -19,7 +19,10 @@ public interface ITeamService
     Task<League?> DeleteLeagueAsync(int id);
 
     Task<Team?> GetTeamByIdAsync(int id);
+    Task<List<Team>> GetAllTeamsWithLeagueAsync();
+    Task<List<League>> GetAllLeaguesWithCountryAsync();
     Task<Team> CreateTeamAsync(Team team);
+    Task<Team> QuickCreateTeamAsync(int leagueId, string teamName, decimal stars);
     Task<Team?> UpdateTeamAsync(int id, Team team);
     Task<Team?> DeleteTeamAsync(int id);
 
