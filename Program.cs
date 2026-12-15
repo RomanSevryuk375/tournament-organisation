@@ -13,6 +13,7 @@ builder.Services.AddDbContext<TournamentDbContext>(options =>
 builder.Services.AddScoped<IMatchService, MatchService>();
 builder.Services.AddScoped<IParticipantService, ParticipantService>();
 builder.Services.AddScoped<IStatisticsService, StatisticsService>();
+builder.Services.AddScoped<ITeamService, TeamService>();
 builder.Services.AddScoped<ITournamentService, TournamentService>();
 
 var app = builder.Build();
