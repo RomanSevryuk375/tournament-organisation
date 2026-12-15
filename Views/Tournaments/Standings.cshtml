@@ -1,7 +1,7 @@
 @{
     ViewData["Title"] = $"Турнирная таблица - {ViewBag.Tournament.Name}";
     var tournament = ViewBag.Tournament as TournamentApp.Models.Tournament;
-    var standings = ViewBag.Standings as List<TournamentApp.Services.ParticipantStanding>;
+    var standings = ViewBag.Standings as List<ParticipantStanding>;
 }
 
 <div class="d-flex justify-content-between align-items-center mb-4">

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using TournamentApp.Data;
+using TournamentApp.Interfaces;
 using TournamentApp.Services;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -9,6 +10,9 @@ builder.Services.AddControllersWithViews();
 builder.Services.AddDbContext<TournamentDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
 
+builder.Services.AddScoped<IMatchService, MatchService>();
+builder.Services.AddScoped<IParticipantService, ParticipantService>();
+builder.Services.AddScoped<IStatisticsService, StatisticsService>();
 builder.Services.AddScoped<ITournamentService, TournamentService>();
 
 var app = builder.Build();

@@ -1,53 +1,50 @@
 using Microsoft.AspNetCore.Mvc;
-using TournamentApp.Services;
+using TournamentApp.Interfaces;
 
-namespace TournamentApp.Controllers
+namespace TournamentApp.Controllers;
+
+public class MatchesController(
+    IMatchService matchService,
+    ITournamentService tournamentService) : Controller
 {
-    public class MatchesController : Controller
+    private readonly IMatchService _matchService = matchService;
+    private readonly ITournamentService _tournamentService = tournamentService;
+
+    public async Task<IActionResult> Edit(int id)
     {
-        private readonly ITournamentService _tournamentService;
-
-        public MatchesController(ITournamentService tournamentService)
+        var match = await _matchService.GetMatchByIdAsync(id);
+        if (match == null)
         {
-            _tournamentService = tournamentService;
+            return NotFound();
         }
 
-        public async Task<IActionResult> Edit(int id)
+        var tournament = await _tournamentService.GetTournamentByIdAsync(match.TournamentId);
+        ViewBag.Tournament = tournament;
+
+        ViewBag.Match = match;
+        return View();
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Edit(int id, int? homeScore, int? awayScore, string isCompleted)
+    {
+        bool isCompletedBool = !string.IsNullOrEmpty(isCompleted) && isCompleted == "true";
+
+        var match = await _matchService.GetMatchByIdAsync(id);
+        if (match == null)
         {
-            var match = await _tournamentService.GetMatchByIdAsync(id);
-            if (match == null)
-            {
-                return NotFound();
-            }
-
-            var tournament = await _tournamentService.GetTournamentByIdAsync(match.TournamentId);
-            ViewBag.Tournament = tournament;
-
-            ViewBag.Match = match;
-            return View();
+            return NotFound();
         }
 
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Edit(int id, int? homeScore, int? awayScore, string isCompleted)
+        var tournamentId = match.TournamentId;
+
+        var success = await _matchService.UpdateMatchResultAsync(id, homeScore, awayScore, isCompletedBool);
+        if (!success)
         {
-            bool isCompletedBool = !string.IsNullOrEmpty(isCompleted) && isCompleted == "true";
-
-            var match = await _tournamentService.GetMatchByIdAsync(id);
-            if (match == null)
-            {
-                return NotFound();
-            }
-
-            var tournamentId = match.TournamentId;
-
-            var success = await _tournamentService.UpdateMatchResultAsync(id, homeScore, awayScore, isCompletedBool);
-            if (!success)
-            {
-                return NotFound();
-            }
-
-            return RedirectToAction("Matches", "Tournaments", new { id = tournamentId });
+            return NotFound();
         }
+
+        return RedirectToAction("Matches", "Tournaments", new { id = tournamentId });
     }
 }
