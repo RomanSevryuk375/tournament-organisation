@@ -1,4 +1,8 @@
 
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
+
 CREATE OR ALTER PROCEDURE sp_GetAllTournaments
     @ParticipantCount INT = NULL,
     @ParticipantIds NVARCHAR(MAX) = NULL
