@@ -2,6 +2,10 @@
 
 @{
     ViewData["Title"] = "Турниры";
+    var allParticipants = ViewBag.Participants as List<Participant> ?? [];
+    int? selectedParticipantCount = ViewBag.SelectedParticipantCount as int?;
+    var selectedParticipantIds = ViewBag.SelectedParticipantIds as List<int> ?? [];
+    var hasActiveFilters = selectedParticipantCount.HasValue || selectedParticipantIds.Count > 0;
 }
 
 @if (TempData["Error"] != null)
@@ -27,12 +31,83 @@
     </a>
 </div>
 
+<search>
+    <div class="card mb-4">
+        <div class="card-body">
+            <form asp-action="Index" method="get" aria-labelledby="tournaments-filter-heading">
+                <h2 id="tournaments-filter-heading" class="h6 mb-3">Фильтр турниров</h2>
+                <div class="row g-3 align-items-start">
+                    <div class="col-md-4">
+                        <fieldset>
+                            <legend class="form-label fs-6 mb-2">Количество участников</legend>
+                            <div class="btn-group flex-wrap" role="group">
+                                <input type="radio" class="btn-check" name="participantCount" id="count_any" value="" autocomplete="off" checked="@(!selectedParticipantCount.HasValue)" />
+                                <label class="btn btn-outline-primary btn-sm" for="count_any">Любое</label>
+
+                                @foreach (var countOption in new[] { 3, 4, 5 })
+                                {
+                                    <input type="radio" class="btn-check" name="participantCount" id="count_@countOption" value="@countOption" autocomplete="off" checked="@(selectedParticipantCount == countOption)" />
+                                    <label class="btn btn-outline-primary btn-sm" for="count_@countOption">@countOption</label>
+                                }
+                            </div>
+                        </fieldset>
+                    </div>
+
+                    <div class="col-md-8">
+                        <fieldset aria-describedby="participants-filter-help">
+                            <legend class="form-label fs-6 mb-2">Участники</legend>
+                            @if (allParticipants.Count == 0)
+                            {
+                                <p class="text-muted small mb-0">Нет добавленных участников.</p>
+                            }
+                            else
+                            {
+                                <div class="d-flex flex-wrap gap-2">
+                                    @foreach (var participant in allParticipants)
+                                    {
+                                        var isChecked = selectedParticipantIds.Contains(participant.Id);
+                                        <input type="checkbox" class="btn-check" name="participantIds" id="filter_participant_@participant.Id" value="@participant.Id" autocomplete="off" checked="@isChecked" />
+                                        <label class="btn btn-outline-secondary btn-sm" for="filter_participant_@participant.Id">@participant.Name</label>
+                                    }
+                                </div>
+                            }
+                            <div id="participants-filter-help" class="form-text">Будут показаны турниры, в которых участвовали все выбранные игроки.</div>
+                        </fieldset>
+                    </div>
+                </div>
+
+                <div class="d-flex gap-2 mt-3">
+                    <button type="submit" class="btn btn-primary btn-sm">
+                        <i class="bi bi-funnel"></i> Применить
+                    </button>
+                    @if (hasActiveFilters)
+                    {
+                        <a asp-action="Index" class="btn btn-outline-secondary btn-sm">
+                            <i class="bi bi-x-circle"></i> Сбросить
+                        </a>
+                    }
+                </div>
+            </form>
+        </div>
+    </div>
+</search>
+
 @if (!Model.Any())
 {
-    <div class="alert alert-info">
-        <h4 class="alert-heading">Турниры не найдены</h4>
-        <p>Пока не создано ни одного турнира. <a asp-action="Create" class="alert-link">Создайте первый турнир</a>.</p>
-    </div>
+    @if (hasActiveFilters)
+    {
+        <div class="alert alert-info">
+            <h4 class="alert-heading">По выбранным фильтрам турниры не найдены</h4>
+            <p class="mb-0">Попробуйте изменить условия или <a asp-action="Index" class="alert-link">сбросить фильтры</a>.</p>
+        </div>
+    }
+    else
+    {
+        <div class="alert alert-info">
+            <h4 class="alert-heading">Турниры не найдены</h4>
+            <p>Пока не создано ни одного турнира. <a asp-action="Create" class="alert-link">Создайте первый турнир</a>.</p>
+        </div>
+    }
 }
 else
 {
@@ -57,9 +132,18 @@ else
                             <p class="card-text">@tournament.Description</p>
                         }
                         <p class="card-text">
+                            <span class="badge bg-secondary me-1">@Html.DisplayFor(_ => tournament.Type)</span>
+                            <span class="badge bg-info text-dark">@Html.DisplayFor(_ => tournament.Gender)</span>
+                        </p>
+                        <p class="card-text">
                             <small class="text-muted">
                                 <i class="bi bi-people"></i> @tournament.TournamentParticipants.Count участников
                             </small>
+                            @if (tournament.TournamentParticipants.Any())
+                            {
+                                <br />
+                                <small class="text-muted">@string.Join(", ", tournament.TournamentParticipants.Select(tp => tp.Participant.Name))</small>
+                            }
                         </p>
                         
                         @if (tournament.IsCompleted)
@@ -93,7 +177,7 @@ else
                                     <i class="bi bi-three-dots"></i>
                                 </button>
                                 <ul class="dropdown-menu">
-                                    <li><a class="dropdown-item" asp-action="Edit" asp-route-id="@tournament.Id">
+                                    <li><a class="dropdown-item" asp-action="Edit" asp-route-id="@tournament.Id" asp-route-returnUrl="@(Context.Request.Path + Context.Request.QueryString)">
                                         <i class="bi bi-pencil"></i> Редактировать
                                     </a></li>
                                     <li><hr class="dropdown-divider"></li>

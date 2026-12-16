@@ -24,6 +24,12 @@
                         <dl class="row">
                             <dt class="col-sm-4">Название:</dt>
                             <dd class="col-sm-8">@Model.Name</dd>
+
+                            <dt class="col-sm-4">Тип турнира:</dt>
+                            <dd class="col-sm-8">@Html.DisplayFor(m => m.Type)</dd>
+
+                            <dt class="col-sm-4">Тип команды:</dt>
+                            <dd class="col-sm-8">@Html.DisplayFor(m => m.Gender)</dd>
                             
                             <dt class="col-sm-4">Дата начала:</dt>
                             <dd class="col-sm-8">@Model.StartDate.ToString("dd.MM.yyyy")</dd>

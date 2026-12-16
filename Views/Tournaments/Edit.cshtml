@@ -2,6 +2,11 @@
 
 @{
     ViewData["Title"] = "Редактировать турнир";
+    var returnUrl = ViewBag.ReturnUrl as string;
+    var isTournamentPage = !string.IsNullOrEmpty(returnUrl) &&
+        (returnUrl.Contains("/Matches", StringComparison.OrdinalIgnoreCase) ||
+         returnUrl.Contains("/Standings", StringComparison.OrdinalIgnoreCase) ||
+         returnUrl.Contains("/Details", StringComparison.OrdinalIgnoreCase));
 }
 
 <div class="row">
@@ -14,6 +19,7 @@
                 <form asp-action="Edit" method="post">
                     <div asp-validation-summary="ModelOnly" class="text-danger"></div>
                     <input type="hidden" asp-for="Id" />
+                    <input type="hidden" name="returnUrl" value="@returnUrl" />
                     
                     <div class="mb-3">
                         <label asp-for="Name" class="form-label">Название турнира *</label>
@@ -27,6 +33,23 @@
                                 <label asp-for="StartDate" class="form-label">Дата начала *</label>
                                 <input asp-for="StartDate" class="form-control" type="date" />
                                 <span asp-validation-for="StartDate" class="text-danger"></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label asp-for="Type" class="form-label">Тип турнира *</label>
+                                <select asp-for="Type" class="form-select" asp-items="Html.GetEnumSelectList<TournamentApp.Models.Tournament.TournamentType>()"></select>
+                                <span asp-validation-for="Type" class="text-danger"></span>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label asp-for="Gender" class="form-label">Тип команды *</label>
+                                <select asp-for="Gender" class="form-select" asp-items="Html.GetEnumSelectList<TournamentApp.Models.Tournament.TeamGender>()"></select>
+                                <span asp-validation-for="Gender" class="text-danger"></span>
                             </div>
                         </div>
                     </div>
@@ -68,9 +91,18 @@
                     </div>
                     
                     <div class="d-flex justify-content-between">
-                        <a asp-action="Index" class="btn btn-secondary">
-                            <i class="bi bi-arrow-left"></i> Назад к списку
-                        </a>
+                        @if (!string.IsNullOrEmpty(returnUrl))
+                        {
+                            <a href="@returnUrl" class="btn btn-secondary">
+                                <i class="bi bi-arrow-left"></i> @(isTournamentPage ? "Назад к турниру" : "Назад к списку")
+                            </a>
+                        }
+                        else
+                        {
+                            <a asp-action="Index" class="btn btn-secondary">
+                                <i class="bi bi-arrow-left"></i> Назад к списку
+                            </a>
+                        }
                         <button type="submit" class="btn btn-primary">
                             <i class="bi bi-check-circle"></i> Сохранить изменения
                         </button>

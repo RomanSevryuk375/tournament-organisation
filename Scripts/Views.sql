@@ -1,3 +1,7 @@
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
+
 CREATE OR ALTER VIEW vw_TournamentWithParticipants
 AS
 SELECT 
@@ -6,6 +10,8 @@ SELECT
     t.StartDate, 
     t.EndDate, 
     t.Description, 
+    t.Type, 
+    t.Gender, 
     t.MatchesPerOpponent, 
     t.IsCompleted, 
     t.PlayoffGenerated, 

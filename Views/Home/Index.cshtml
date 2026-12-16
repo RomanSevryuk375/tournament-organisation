@@ -1,4 +1,4 @@
-﻿@{
+@{
     ViewData["Title"] = "Система проведения турниров";
 }
 
@@ -7,8 +7,8 @@
 </div>
 
 <div class="row mt-4">
-    <div class="col-md-4">
-        <div class="card">
+    <div class="col-md-6 col-lg-3 mb-3">
+        <div class="card h-100">
             <div class="card-body">
                 <h5 class="card-title">Турниры</h5>
                 <p class="card-text">Управление турнирами, создание новых событий и просмотр существующих.</p>
@@ -16,8 +16,8 @@
             </div>
         </div>
     </div>
-    <div class="col-md-4">
-        <div class="card">
+    <div class="col-md-6 col-lg-3 mb-3">
+        <div class="card h-100">
             <div class="card-body">
                 <h5 class="card-title">Участники</h5>
                 <p class="card-text">Управление участниками турниров, добавление новых игроков.</p>
@@ -25,8 +25,17 @@
             </div>
         </div>
     </div>
-    <div class="col-md-4">
-        <div class="card">
+    <div class="col-md-6 col-lg-3 mb-3">
+        <div class="card h-100">
+            <div class="card-body">
+                <h5 class="card-title">Команды</h5>
+                <p class="card-text">Каталог мужских и женских команд по странам и лигам с рейтингом звёзд.</p>
+                <a asp-controller="Teams" asp-action="Index" class="btn btn-primary">Перейти к командам</a>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6 col-lg-3 mb-3">
+        <div class="card h-100">
             <div class="card-body">
                 <h5 class="card-title">Создать турнир</h5>
                 <p class="card-text">Создать новый турнир с участниками и автоматической генерацией матчей.</p>
