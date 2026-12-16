@@ -69,6 +69,16 @@ namespace TournamentApp.Data
             modelBuilder.Entity<Team>()
                 .Property(t => t.Stars)
                 .HasPrecision(2, 1);
+
+            modelBuilder.Entity<Participant>()
+                .HasIndex(p => p.Email)
+                .IsUnique()
+                .HasFilter("[Email] IS NOT NULL");
+
+            modelBuilder.Entity<Participant>()
+                .HasIndex(p => p.Phone)
+                .IsUnique()
+                .HasFilter("[Phone] IS NOT NULL");
         }
     }
 }

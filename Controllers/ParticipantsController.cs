@@ -28,6 +28,11 @@ public class ParticipantsController(
     {
         if (ModelState.IsValid)
         {
+            await ValidateUniquenessAsync(participant);
+        }
+
+        if (ModelState.IsValid)
+        {
             await _participantService.CreateParticipantAsync(participant);
             return RedirectToAction(nameof(Index));
         }
@@ -51,6 +56,11 @@ public class ParticipantsController(
         if (id != participant.Id)
         {
             return NotFound();
+        }
+
+        if (ModelState.IsValid)
+        {
+            await ValidateUniquenessAsync(participant, id);
         }
 
         if (ModelState.IsValid)
@@ -104,5 +114,20 @@ public class ParticipantsController(
 
         ViewBag.Participant = participant;
         return View(stats);
+    }
+
+    private async Task ValidateUniquenessAsync(Participant participant, int? excludeParticipantId = null)
+    {
+        if (!string.IsNullOrWhiteSpace(participant.Email) &&
+            await _participantService.IsEmailTakenAsync(participant.Email, excludeParticipantId))
+        {
+            ModelState.AddModelError(nameof(Participant.Email), "Участник с таким email уже существует");
+        }
+
+        if (!string.IsNullOrWhiteSpace(participant.Phone) &&
+            await _participantService.IsPhoneTakenAsync(participant.Phone, excludeParticipantId))
+        {
+            ModelState.AddModelError(nameof(Participant.Phone), "Участник с таким номером телефона уже существует");
+        }
     }
 }

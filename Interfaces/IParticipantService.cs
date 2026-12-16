@@ -1,4 +1,4 @@
-﻿using TournamentApp.Models;
+using TournamentApp.Models;
 
 namespace TournamentApp.Interfaces;
 
@@ -9,4 +9,6 @@ public interface IParticipantService
     Task<List<Participant>> GetAllParticipantsAsync();
     Task<Participant?> GetParticipantByIdAsync(int id);
     Task<bool> UpdateParticipantAsync(int id, Participant participant);
+    Task<bool> IsEmailTakenAsync(string email, int? excludeParticipantId = null);
+    Task<bool> IsPhoneTakenAsync(string phone, int? excludeParticipantId = null);
 }

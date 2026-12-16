@@ -1,12 +1,17 @@
 using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
 using System.Data;
+using TournamentApp.Data;
 using TournamentApp.Interfaces;
 using TournamentApp.Models;
 
 namespace TournamentApp.Services;
 
-public class ParticipantService(IConfiguration configuration) : IParticipantService
+public class ParticipantService(
+    TournamentDbContext context,
+    IConfiguration configuration) : IParticipantService
 {
+    private readonly TournamentDbContext _context = context;
     private readonly string _connectionString = configuration.GetConnectionString("DefaultConnection") ??
                            throw new ArgumentException("Connection string not found");
 
@@ -49,9 +54,9 @@ public class ParticipantService(IConfiguration configuration) : IParticipantServ
         {
             CommandType = CommandType.StoredProcedure
         };
-        command.Parameters.AddWithValue("@Name", participant.Name);
-        command.Parameters.AddWithValue("@Email", (object?)participant.Email ?? DBNull.Value);
-        command.Parameters.AddWithValue("@Phone", (object?)participant.Phone ?? DBNull.Value);
+        command.Parameters.AddWithValue("@Name", participant.Name.Trim());
+        command.Parameters.AddWithValue("@Email", NormalizeOptional(participant.Email));
+        command.Parameters.AddWithValue("@Phone", NormalizeOptional(participant.Phone));
 
         using var reader = await command.ExecuteReaderAsync();
         await reader.ReadAsync();
@@ -98,9 +103,9 @@ public class ParticipantService(IConfiguration configuration) : IParticipantServ
             CommandType = CommandType.StoredProcedure
         };
         command.Parameters.AddWithValue("@ParticipantId", id);
-        command.Parameters.AddWithValue("@Name", participant.Name);
-        command.Parameters.AddWithValue("@Email", (object?)participant.Email ?? DBNull.Value);
-        command.Parameters.AddWithValue("@Phone", (object?)participant.Phone ?? DBNull.Value);
+        command.Parameters.AddWithValue("@Name", participant.Name.Trim());
+        command.Parameters.AddWithValue("@Email", NormalizeOptional(participant.Email));
+        command.Parameters.AddWithValue("@Phone", NormalizeOptional(participant.Phone));
 
         using var reader = await command.ExecuteReaderAsync();
         await reader.ReadAsync();
@@ -127,5 +132,42 @@ public class ParticipantService(IConfiguration configuration) : IParticipantServ
             return false;
 
         return rowsAffected > 0;
+    }
+
+    public Task<bool> IsEmailTakenAsync(string email, int? excludeParticipantId = null)
+    {
+        var normalized = email.Trim().ToLowerInvariant();
+        if (string.IsNullOrEmpty(normalized))
+        {
+            return Task.FromResult(false);
+        }
+
+        return _context.Participants
+            .AsNoTracking()
+            .AnyAsync(p =>
+                p.Email != null &&
+                p.Email.Trim().ToLower() == normalized &&
+                (!excludeParticipantId.HasValue || p.Id != excludeParticipantId.Value));
+    }
+
+    public Task<bool> IsPhoneTakenAsync(string phone, int? excludeParticipantId = null)
+    {
+        var digits = new string(phone.Where(char.IsDigit).ToArray());
+        if (string.IsNullOrEmpty(digits))
+        {
+            return Task.FromResult(false);
+        }
+
+        return _context.Participants
+            .AsNoTracking()
+            .AnyAsync(p =>
+                p.Phone != null &&
+                p.Phone.Replace(" ", "").Replace("(", "").Replace(")", "").Replace("-", "").Replace("+", "") == digits &&
+                (!excludeParticipantId.HasValue || p.Id != excludeParticipantId.Value));
+    }
+
+    private static object NormalizeOptional(string? value)
+    {
+        return string.IsNullOrWhiteSpace(value) ? DBNull.Value : value.Trim();
     }
 }
