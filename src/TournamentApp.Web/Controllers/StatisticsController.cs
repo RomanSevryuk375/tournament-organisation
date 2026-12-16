@@ -1,7 +1,8 @@
 using Microsoft.AspNetCore.Mvc;
-using TournamentApp.Interfaces;
+using TournamentApp.Application.Interfaces;
+using TournamentApp.Domain.Models;
 
-namespace TournamentApp.Controllers;
+namespace TournamentApp.Web.Controllers;
 
 public class StatisticsController(
     IParticipantService participantService,
@@ -13,7 +14,7 @@ public class StatisticsController(
     public async Task<IActionResult> Index()
     {
         var participants = await _participantService.GetAllParticipantsAsync();
-        var participantStats = new List<Models.ParticipantStatistics>();
+        var participantStats = new List<ParticipantStatistics>();
 
         foreach (var participant in participants)
         {

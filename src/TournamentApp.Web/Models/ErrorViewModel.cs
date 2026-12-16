@@ -1,4 +1,4 @@
-namespace TournamentApp.Models;
+namespace TournamentApp.Web.Models;
 
 public class ErrorViewModel
 {

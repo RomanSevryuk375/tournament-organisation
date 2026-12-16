@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
-using TournamentApp.Interfaces;
+using TournamentApp.Application.Interfaces;
 
-namespace TournamentApp.Controllers;
+namespace TournamentApp.Web.Controllers;
 
 public class MatchesController(
     IMatchService matchService,

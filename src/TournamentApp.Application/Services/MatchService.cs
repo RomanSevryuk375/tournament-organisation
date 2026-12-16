@@ -1,10 +1,10 @@
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Configuration;
 using System.Data;
-using TournamentApp.Interfaces;
-using TournamentApp.Models;
+using TournamentApp.Application.Interfaces;
+using TournamentApp.Domain.Models;
 
-namespace TournamentApp.Services;
+namespace TournamentApp.Application.Services;
 
 public class MatchService(IConfiguration configuration) : IMatchService
 {
@@ -48,7 +48,7 @@ public class MatchService(IConfiguration configuration) : IMatchService
                 AwayScore = reader.IsDBNull("AwayScore") ? null : reader.GetInt32("AwayScore"),
                 PlayedAt = reader.IsDBNull("PlayedAt") ? null : reader.GetDateTime("PlayedAt"),
                 IsCompleted = reader.GetBoolean("IsCompleted"),
-                Type = (TournamentApp.Models.MatchType)reader.GetInt32("Type"),
+                Type = (Domain.Enums.MatchType)reader.GetInt32("Type"),
                 CreatedAt = reader.GetDateTime("CreatedAt"),
                 HomeParticipant = homeParticipant,
                 AwayParticipant = awayParticipant
@@ -100,7 +100,7 @@ public class MatchService(IConfiguration configuration) : IMatchService
                 AwayScore = reader.IsDBNull("AwayScore") ? null : reader.GetInt32("AwayScore"),
                 PlayedAt = reader.IsDBNull("PlayedAt") ? null : reader.GetDateTime("PlayedAt"),
                 IsCompleted = reader.GetBoolean("IsCompleted"),
-                Type = (TournamentApp.Models.MatchType)reader.GetInt32("Type"),
+                Type = (Domain.Enums.MatchType)reader.GetInt32("Type"),
                 CreatedAt = reader.GetDateTime("CreatedAt"),
                 HomeParticipant = homeParticipant,
                 AwayParticipant = awayParticipant,
@@ -134,7 +134,7 @@ public class MatchService(IConfiguration configuration) : IMatchService
 
         if (success && isCompleted)
         {
-            if (match.Type == TournamentApp.Models.MatchType.Playoff)
+            if (match.Type == Domain.Enums.MatchType.Playoff)
             {
                 try
                 {
@@ -144,7 +144,7 @@ public class MatchService(IConfiguration configuration) : IMatchService
                 {
                 }
             }
-            else if (match.Type == TournamentApp.Models.MatchType.Final)
+            else if (match.Type == Domain.Enums.MatchType.Final)
             {
                 await CompleteTournamentAsync(match.TournamentId);
             }

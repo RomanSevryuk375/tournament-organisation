@@ -2,7 +2,7 @@ using System.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using TournamentApp.Models;
 
-namespace TournamentApp.Controllers;
+namespace TournamentApp.Web.Controllers;
 
 public class HomeController : Controller
 {

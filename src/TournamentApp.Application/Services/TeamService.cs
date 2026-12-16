@@ -1,9 +1,10 @@
 using Microsoft.EntityFrameworkCore;
-using TournamentApp.Data;
-using TournamentApp.Interfaces;
-using TournamentApp.Models;
+using TournamentApp.Application.Data;
+using TournamentApp.Application.Interfaces;
+using TournamentApp.Domain.Models;
+using TournamentApp.Domain.Models.Tournaments;
 
-namespace TournamentApp.Services;
+namespace TournamentApp.Application.Services;
 
 public class TeamService(TournamentDbContext context) : ITeamService
 {

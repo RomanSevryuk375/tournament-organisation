@@ -1,8 +1,8 @@
 using Microsoft.AspNetCore.Mvc;
-using TournamentApp.Interfaces;
-using TournamentApp.Models;
+using TournamentApp.Application.Interfaces;
+using TournamentApp.Domain.Models;
 
-namespace TournamentApp.Controllers;
+namespace TournamentApp.Web.Controllers;
 
 public class ParticipantsController(
     IParticipantService participantService,

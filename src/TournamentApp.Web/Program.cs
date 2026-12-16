@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
-using TournamentApp.Data;
-using TournamentApp.Interfaces;
-using TournamentApp.Services;
+using TournamentApp.Application.Data;
+using TournamentApp.Application.Interfaces;
+using TournamentApp.Application.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 

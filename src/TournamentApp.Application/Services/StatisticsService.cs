@@ -1,10 +1,10 @@
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Configuration;
 using System.Data;
-using TournamentApp.Interfaces;
-using TournamentApp.Models;
+using TournamentApp.Application.Interfaces;
+using TournamentApp.Domain.Models;
 
-namespace TournamentApp.Services;
+namespace TournamentApp.Application.Services;
 
 public class StatisticsService(IConfiguration configuration) : IStatisticsService
 {

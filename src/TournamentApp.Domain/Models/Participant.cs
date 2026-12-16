@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace TournamentApp.Models
+namespace TournamentApp.Domain.Models
 {
     public class Participant
     {
@@ -21,7 +21,7 @@ namespace TournamentApp.Models
 
         public DateTime CreatedAt { get; set; } = DateTime.Now;
 
-        public ICollection<TournamentParticipant> TournamentParticipants { get; set; } = new List<TournamentParticipant>();
+        public ICollection<Participant> TournamentParticipants { get; set; } = new List<Participant>();
         public ICollection<Match> HomeMatches { get; set; } = new List<Match>();
         public ICollection<Match> AwayMatches { get; set; } = new List<Match>();
     }

@@ -1,14 +1,15 @@
 using Microsoft.EntityFrameworkCore;
-using TournamentApp.Models;
+using TournamentApp.Domain.Models;
+using TournamentApp.Domain.Models.Tournaments;
 
-namespace TournamentApp.Data
+namespace TournamentApp.Application.Data
 {
     public class TournamentDbContext(DbContextOptions<TournamentDbContext> options)
         : DbContext(options)
     {
         public DbSet<Tournament> Tournaments { get; set; }
         public DbSet<Participant> Participants { get; set; }
-        public DbSet<TournamentParticipant> TournamentParticipants { get; set; }
+        public DbSet<Participant> TournamentParticipants { get; set; }
         public DbSet<Match> Matches { get; set; }
         public DbSet<Country> Countries { get; set; }
         public DbSet<League> Leagues { get; set; }
@@ -18,15 +19,15 @@ namespace TournamentApp.Data
         {
             base.OnModelCreating(modelBuilder);
 
-            modelBuilder.Entity<TournamentParticipant>()
+            modelBuilder.Entity<Participant>()
                 .HasKey(tp => new { tp.TournamentId, tp.ParticipantId });
 
-            modelBuilder.Entity<TournamentParticipant>()
+            modelBuilder.Entity<Participant>()
                 .HasOne(tp => tp.Tournament)
                 .WithMany(t => t.TournamentParticipants)
                 .HasForeignKey(tp => tp.TournamentId);
 
-            modelBuilder.Entity<TournamentParticipant>()
+            modelBuilder.Entity<Participant>()
                 .HasOne(tp => tp.Participant)
                 .WithMany(p => p.TournamentParticipants)
                 .HasForeignKey(tp => tp.ParticipantId);

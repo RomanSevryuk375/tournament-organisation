@@ -2,11 +2,11 @@ using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using System.Data;
-using TournamentApp.Data;
-using TournamentApp.Interfaces;
-using TournamentApp.Models;
+using TournamentApp.Application.Data;
+using TournamentApp.Application.Interfaces;
+using TournamentApp.Domain.Models;
 
-namespace TournamentApp.Services;
+namespace TournamentApp.Application.Services;
 
 public class ParticipantService(
     TournamentDbContext context,

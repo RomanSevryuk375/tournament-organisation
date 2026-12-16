@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace TournamentApp.Models;
+namespace TournamentApp.Domain.Models;
 
 public class Country
 {

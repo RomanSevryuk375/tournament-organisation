@@ -1,10 +1,11 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
-using TournamentApp.Interfaces;
-using TournamentApp.Models;
+using TournamentApp.Application.Interfaces;
+using TournamentApp.Domain.Models;
+using TournamentApp.Domain.Models.Tournaments;
 
-namespace TournamentApp.Controllers;
+namespace TournamentApp.Web.Controllers;
 
 public class TeamsController(ITeamService teamService) : Controller
 {

@@ -1,10 +1,11 @@
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Configuration;
 using System.Data;
-using TournamentApp.Interfaces;
-using TournamentApp.Models;
+using TournamentApp.Application.Interfaces;
+using TournamentApp.Domain.Models;
+using TournamentApp.Domain.Models.Tournaments;
 
-namespace TournamentApp.Services;
+namespace TournamentApp.Application.Services;
 
 public class TournamentService(IConfiguration configuration) : ITournamentService
 {
@@ -47,7 +48,7 @@ public class TournamentService(IConfiguration configuration) : ITournamentServic
                     PlayoffGenerated = reader.GetBoolean("PlayoffGenerated"),
                     WinnerId = reader.IsDBNull("WinnerId") ? null : reader.GetInt32("WinnerId"),
                     CreatedAt = reader.GetDateTime("CreatedAt"),
-                    TournamentParticipants = new List<TournamentParticipant>()
+                    TournamentParticipants = new List<Participant>()
                 };
 
                 tournamentDict[tournamentId] = tournament;
@@ -66,7 +67,7 @@ public class TournamentService(IConfiguration configuration) : ITournamentServic
                     CreatedAt = reader.GetDateTime("ParticipantCreatedAt")
                 };
 
-                var tournamentParticipant = new TournamentParticipant
+                var tournamentParticipant = new Participant
                 {
                     TournamentId = tournamentId,
                     ParticipantId = participant.Id,
@@ -141,7 +142,7 @@ public class TournamentService(IConfiguration configuration) : ITournamentServic
                 PlayoffGenerated = reader.GetBoolean("PlayoffGenerated"),
                 WinnerId = reader.IsDBNull("WinnerId") ? null : reader.GetInt32("WinnerId"),
                 CreatedAt = reader.GetDateTime("CreatedAt"),
-                TournamentParticipants = new List<TournamentParticipant>(),
+                TournamentParticipants = new List<Participant>(),
                 Matches = new List<Match>()
             };
 
@@ -180,7 +181,7 @@ public class TournamentService(IConfiguration configuration) : ITournamentServic
                     CreatedAt = reader.GetDateTime("CreatedAt")
                 };
 
-                var tournamentParticipant = new TournamentParticipant
+                var tournamentParticipant = new Participant
                 {
                     TournamentId = tournament.Id,
                     ParticipantId = participant.Id,
@@ -229,7 +230,7 @@ public class TournamentService(IConfiguration configuration) : ITournamentServic
                     AwayScore = reader.IsDBNull("AwayScore") ? null : reader.GetInt32("AwayScore"),
                     PlayedAt = reader.IsDBNull("PlayedAt") ? null : reader.GetDateTime("PlayedAt"),
                     IsCompleted = reader.GetBoolean("IsCompleted"),
-                    Type = (TournamentApp.Models.MatchType)reader.GetInt32("Type"),
+                    Type = (Domain.Enums.MatchType)reader.GetInt32("Type"),
                     CreatedAt = reader.GetDateTime("CreatedAt"),
                     Tournament = tournament,
                     HomeParticipant = homeParticipant,

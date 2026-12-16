@@ -1,6 +1,6 @@
-using TournamentApp.Models;
+using TournamentApp.Domain.Models.Tournaments;
 
-namespace TournamentApp.Interfaces;
+namespace TournamentApp.Application.Interfaces;
 
 public interface ITournamentService
 {
