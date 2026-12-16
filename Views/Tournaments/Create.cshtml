@@ -130,9 +130,41 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
             </div>
             <div class="modal-body">
-                <div class="mb-3">
+                <div class="mb-2">
                     <label for="teamSearchInput" class="form-label visually-hidden">Поиск по команде, стране или лиге</label>
                     <input type="search" id="teamSearchInput" class="form-control" placeholder="Поиск по названию, стране или лиге..." autocomplete="off" />
+                </div>
+
+                <div class="mb-3 p-2 bg-light rounded border">
+                    <div class="row g-2 align-items-center">
+                        <div class="col-auto">
+                            <span class="small fw-medium text-muted">Случайная по звёздам:</span>
+                        </div>
+                        <div class="col">
+                            <div class="input-group input-group-sm">
+                                <span class="input-group-text">От</span>
+                                <select id="randomStarsMin" class="form-select" aria-label="Минимум звёзд">
+                                    @for (var s = 0.5m; s <= 5.0m; s += 0.5m)
+                                    {
+                                        <option value="@s.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)" selected="@(s == 0.5m)">@s.ToString("0.0") ★</option>
+                                    }
+                                </select>
+                                <span class="input-group-text">До</span>
+                                <select id="randomStarsMax" class="form-select" aria-label="Максимум звёзд">
+                                    @for (var s = 0.5m; s <= 5.0m; s += 0.5m)
+                                    {
+                                        <option value="@s.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)" selected="@(s == 5.0m)">@s.ToString("0.0") ★</option>
+                                    }
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-auto">
+                            <button type="button" id="randomTeamBtn" class="btn btn-outline-warning text-dark btn-sm">
+                                <i class="bi bi-dice-5"></i> Случайная
+                            </button>
+                        </div>
+                    </div>
+                    <div id="randomTeamError" class="text-danger small mt-1 d-none" role="alert"></div>
                 </div>
 
                 <div id="teamCatalogStatus" class="text-muted small mb-2" role="status"></div>
@@ -143,6 +175,8 @@
                         var searchText = $"{team.Name} {team.League?.Country?.Name} {team.League?.Name}".ToLowerInvariant();
                         <div class="list-group-item d-flex justify-content-between align-items-center gap-2 team-item"
                              data-gender="@teamGender"
+                             data-stars="@team.Stars.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)"
+                             data-team-name="@team.Name"
                              data-search="@searchText">
                             <div>
                                 <div class="fw-medium">@team.Name</div>

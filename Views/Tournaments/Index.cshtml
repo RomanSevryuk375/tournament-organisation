@@ -177,7 +177,7 @@ else
                                     <i class="bi bi-three-dots"></i>
                                 </button>
                                 <ul class="dropdown-menu">
-                                    <li><a class="dropdown-item" asp-action="Edit" asp-route-id="@tournament.Id">
+                                    <li><a class="dropdown-item" asp-action="Edit" asp-route-id="@tournament.Id" asp-route-returnUrl="@(Context.Request.Path + Context.Request.QueryString)">
                                         <i class="bi bi-pencil"></i> Редактировать
                                     </a></li>
                                     <li><hr class="dropdown-divider"></li>

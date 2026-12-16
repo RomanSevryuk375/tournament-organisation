@@ -13,6 +13,12 @@
         <a asp-action="Matches" asp-route-id="@tournament.Id" class="btn btn-info">
             <i class="bi bi-list-check"></i> Матчи турнира
         </a>
+        <a asp-action="Edit"
+           asp-route-id="@tournament.Id"
+           asp-route-returnUrl="@(Context.Request.Path + Context.Request.QueryString)"
+           class="btn btn-outline-primary">
+            <i class="bi bi-pencil"></i> Редактировать
+        </a>
         <a asp-action="Index" class="btn btn-secondary">
             <i class="bi bi-arrow-left"></i> Назад к турнирам
         </a>

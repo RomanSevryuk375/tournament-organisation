@@ -124,7 +124,7 @@ public class TournamentsController(
         return View(matches);
     }
 
-    public async Task<IActionResult> Edit(int id)
+    public async Task<IActionResult> Edit(int id, string? returnUrl = null)
     {
         var tournament = await _tournamentService.GetTournamentByIdAsync(id);
         if (tournament == null)
@@ -134,24 +134,27 @@ public class TournamentsController(
 
         var participants = await _participantService.GetAllParticipantsAsync();
         ViewBag.Participants = participants;
+        ViewBag.ReturnUrl = ResolveSafeReturnUrl(returnUrl);
         return View(tournament);
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(int id, Tournament tournament)
+    public async Task<IActionResult> Edit(int id, Tournament tournament, string? returnUrl = null)
     {
         if (id != tournament.Id)
         {
             return NotFound();
         }
 
+        var safeReturnUrl = ResolveSafeReturnUrl(returnUrl);
+
         if (ModelState.IsValid)
         {
             var success = await _tournamentService.UpdateTournamentAsync(id, tournament);
             if (success)
             {
-                return RedirectToAction(nameof(Index));
+                return safeReturnUrl != null ? LocalRedirect(safeReturnUrl) : RedirectToAction(nameof(Index));
             }
             else
             {
@@ -161,7 +164,28 @@ public class TournamentsController(
 
         var participants = await _participantService.GetAllParticipantsAsync();
         ViewBag.Participants = participants;
+        ViewBag.ReturnUrl = safeReturnUrl;
         return View(tournament);
+    }
+
+    private string? ResolveSafeReturnUrl(string? returnUrl)
+    {
+        if (!string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl))
+        {
+            return returnUrl;
+        }
+
+        var referer = Request.Headers.Referer.ToString();
+        if (Uri.TryCreate(referer, UriKind.Absolute, out var refererUri) &&
+            string.Equals(refererUri.Host, Request.Host.Host, StringComparison.OrdinalIgnoreCase) &&
+            Url.IsLocalUrl(refererUri.PathAndQuery) &&
+            refererUri.AbsolutePath.StartsWith("/Tournaments", StringComparison.OrdinalIgnoreCase) &&
+            !refererUri.AbsolutePath.StartsWith("/Tournaments/Edit", StringComparison.OrdinalIgnoreCase))
+        {
+            return refererUri.PathAndQuery;
+        }
+
+        return null;
     }
 
     public async Task<IActionResult> Delete(int id)

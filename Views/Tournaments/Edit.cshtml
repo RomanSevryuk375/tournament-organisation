@@ -2,6 +2,11 @@
 
 @{
     ViewData["Title"] = "Редактировать турнир";
+    var returnUrl = ViewBag.ReturnUrl as string;
+    var isTournamentPage = !string.IsNullOrEmpty(returnUrl) &&
+        (returnUrl.Contains("/Matches", StringComparison.OrdinalIgnoreCase) ||
+         returnUrl.Contains("/Standings", StringComparison.OrdinalIgnoreCase) ||
+         returnUrl.Contains("/Details", StringComparison.OrdinalIgnoreCase));
 }
 
 <div class="row">
@@ -14,6 +19,7 @@
                 <form asp-action="Edit" method="post">
                     <div asp-validation-summary="ModelOnly" class="text-danger"></div>
                     <input type="hidden" asp-for="Id" />
+                    <input type="hidden" name="returnUrl" value="@returnUrl" />
                     
                     <div class="mb-3">
                         <label asp-for="Name" class="form-label">Название турнира *</label>
@@ -85,9 +91,18 @@
                     </div>
                     
                     <div class="d-flex justify-content-between">
-                        <a asp-action="Index" class="btn btn-secondary">
-                            <i class="bi bi-arrow-left"></i> Назад к списку
-                        </a>
+                        @if (!string.IsNullOrEmpty(returnUrl))
+                        {
+                            <a href="@returnUrl" class="btn btn-secondary">
+                                <i class="bi bi-arrow-left"></i> @(isTournamentPage ? "Назад к турниру" : "Назад к списку")
+                            </a>
+                        }
+                        else
+                        {
+                            <a asp-action="Index" class="btn btn-secondary">
+                                <i class="bi bi-arrow-left"></i> Назад к списку
+                            </a>
+                        }
                         <button type="submit" class="btn btn-primary">
                             <i class="bi bi-check-circle"></i> Сохранить изменения
                         </button>

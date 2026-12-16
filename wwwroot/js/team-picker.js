@@ -9,6 +9,10 @@ if (form && modalEl) {
     const searchInput = $id('teamSearchInput');
     const catalogList = $id('teamCatalogList');
     const catalogStatus = $id('teamCatalogStatus');
+    const randomStarsMin = $id('randomStarsMin');
+    const randomStarsMax = $id('randomStarsMax');
+    const randomTeamBtn = $id('randomTeamBtn');
+    const randomTeamError = $id('randomTeamError');
     const quickLeagueSelect = $id('quickLeagueSelect');
     const quickTeamNameInput = $id('quickTeamNameInput');
     const quickStarsSelect = $id('quickStarsSelect');
@@ -73,10 +77,61 @@ if (form && modalEl) {
         $id('quickNoLeaguesHint').classList.toggle('d-none', Boolean(firstAvailable));
     };
 
+    const syncStarRange = (changedSelect) => {
+        const minVal = Number(randomStarsMin.value);
+        const maxVal = Number(randomStarsMax.value);
+        if (minVal > maxVal) {
+            if (changedSelect === randomStarsMin) {
+                randomStarsMax.value = randomStarsMin.value;
+            } else {
+                randomStarsMin.value = randomStarsMax.value;
+            }
+        }
+        randomTeamError.classList.add('d-none');
+    };
+
+    const pickRandomTeam = () => {
+        randomTeamError.classList.add('d-none');
+
+        const minStars = Number(randomStarsMin.value);
+        const maxStars = Number(randomStarsMax.value);
+        const gender = genderSelect.value;
+        const query = searchInput.value.trim().toLowerCase();
+
+        const candidates = [...catalogList.querySelectorAll('.team-item')].filter((item) => {
+            const stars = Number(item.dataset.stars);
+            const matchesGender = item.dataset.gender === gender;
+            const matchesQuery = !query || (item.dataset.search ?? '').includes(query);
+            return matchesGender && matchesQuery && stars >= minStars && stars <= maxStars;
+        });
+
+        if (candidates.length === 0) {
+            randomTeamError.textContent = `Нет команд в диапазоне от ${minStars.toFixed(1)} до ${maxStars.toFixed(1)} ★.`;
+            randomTeamError.classList.remove('d-none');
+            return;
+        }
+
+        const takenByOthers = new Set(
+            [...form.querySelectorAll('.participant-checkbox:checked')]
+                .map((cb) => cb.value)
+                .filter((id) => id !== activeParticipantId)
+                .map((id) => $id(`team_${id}`).value.trim())
+                .filter(Boolean)
+        );
+
+        const available = candidates.filter((item) => !takenByOthers.has(item.dataset.teamName ?? ''));
+        const pool = available.length > 0 ? available : candidates;
+        const chosen = pool[Math.floor(Math.random() * pool.length)];
+
+        pickTeam(chosen.dataset.teamName ?? '');
+    };
+
     const createTeamRow = ({ name, countryName, leagueName, stars, gender }) => {
         const row = document.createElement('div');
         row.className = 'list-group-item d-flex justify-content-between align-items-center gap-2 team-item';
         row.dataset.gender = String(gender);
+        row.dataset.stars = Number(stars).toFixed(1);
+        row.dataset.teamName = name;
         row.dataset.search = `${name} ${countryName} ${leagueName}`.toLowerCase();
 
         const info = document.createElement('div');
@@ -115,6 +170,7 @@ if (form && modalEl) {
         $id('teamPickerParticipantLabel').textContent = `Участник: ${triggerBtn.dataset.participantName ?? ''}`;
 
         searchInput.value = '';
+        randomTeamError.classList.add('d-none');
         quickCreateError.classList.add('d-none');
         $id('quickCreateDetails').open = false;
 
@@ -196,6 +252,10 @@ if (form && modalEl) {
         const selectBtn = target.closest('.js-select-team');
         if (selectBtn) pickTeam(selectBtn.dataset.teamName ?? '');
     });
+
+    randomStarsMin.addEventListener('change', () => syncStarRange(randomStarsMin));
+    randomStarsMax.addEventListener('change', () => syncStarRange(randomStarsMax));
+    randomTeamBtn.addEventListener('click', pickRandomTeam);
 
     searchInput.addEventListener('input', filterTeams);
     modalEl.addEventListener('shown.bs.modal', () => searchInput.focus());
