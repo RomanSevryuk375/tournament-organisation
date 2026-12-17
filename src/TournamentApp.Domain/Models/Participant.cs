@@ -1,72 +1,121 @@
-using System.ComponentModel.DataAnnotations;
+using System.Text.RegularExpressions;
+using TournamentApp.Domain.Common;
+using TournamentApp.Domain.Models.Tournaments;
 
-namespace TournamentApp.Domain.Models
+namespace TournamentApp.Domain.Models;
+
+public sealed partial class Participant
 {
-    public class Participant
+    public const int MAX_NAME_LENGTH = 50;
+    public const int MAX_EMAIL_LENGTH = 100;
+    public const int MAX_PHONE_LENGTH = 20;
+    private const string PHONE_REGEX = @"^\+375\s?\(?\d{2}\)?\s?\d{3}-?\d{2}-?\d{2}$";
+    private const string EMAIL_REGEX = @"^[^@\s]+@[^@\s]+\.[^@\s]+$";
+
+    private Participant(
+        string name,
+        string? email,
+        string? phone)
     {
-        public int Id { get; set; }
-
-        [Required(ErrorMessage = "Имя участника обязательно")]
-        [StringLength(50, ErrorMessage = "Имя не может быть длиннее 50 символов")]
-        public string Name { get; set; } = string.Empty;
-
-        [StringLength(100, ErrorMessage = "Email не может быть длиннее 100 символов")]
-        [EmailAddress(ErrorMessage = "Неверный формат email")]
-        public string? Email { get; set; }
-
-        [StringLength(20, ErrorMessage = "Телефон не может быть длиннее 20 символов")]
-        [RegularExpression(@"^\+375\s?\(?\d{2}\)?\s?\d{3}-?\d{2}-?\d{2}$",
-            ErrorMessage = "Неверный формат телефона. Используйте белорусский формат: +375 (XX) XXX-XX-XX")]
-        public string? Phone { get; set; }
-
-        public DateTime CreatedAt { get; set; } = DateTime.Now;
-
-        public ICollection<Participant> TournamentParticipants { get; set; } = new List<Participant>();
-        public ICollection<Match> HomeMatches { get; set; } = new List<Match>();
-        public ICollection<Match> AwayMatches { get; set; } = new List<Match>();
+        Name = name;
+        Email = email;
+        Phone = phone;
+        CreatedAt = DateTime.Now;
     }
 
-    public class ParticipantStatistics
+#pragma warning disable CS8618 
+    private Participant() { }
+#pragma warning restore CS8618 
+
+    private readonly List<TournamentParticipant> _tournamentParticipants = [];
+    private readonly List<Match> _homeMatches = [];
+    private readonly List<Match> _awayMatches = [];
+
+    public int Id { get; private set; }
+    public string Name { get; private set; }
+    public string? Email { get; private set; }
+    public string? Phone { get; private set; }
+    public DateTime CreatedAt { get; private set; }
+
+    public IReadOnlyCollection<TournamentParticipant> TournamentParticipants =>
+        _tournamentParticipants.AsReadOnly();
+    public IReadOnlyCollection<Match> HomeMatches => _homeMatches.AsReadOnly();
+    public IReadOnlyCollection<Match> AwayMatches => _awayMatches.AsReadOnly();
+
+    public static Result<Participant> Create(
+        string name,
+        string? email = null,
+        string? phone = null)
     {
-        public int ParticipantId { get; set; }
-        public string ParticipantName { get; set; } = string.Empty;
-        public int TotalTournaments { get; set; }
-        public int TournamentsWon { get; set; }
-        public int TotalMatches { get; set; }
-        public int TotalWins { get; set; }
-        public int TotalDraws { get; set; }
-        public int TotalLosses { get; set; }
-        public int TotalGoalsScored { get; set; }
-        public int TotalGoalsConceded { get; set; }
-        public double WinPercentage => TotalMatches > 0 ? (double)TotalWins / TotalMatches * 100 : 0;
-        public int GoalDifference => TotalGoalsScored - TotalGoalsConceded;
+        var errors = new List<DomainError>();
+
+        ValidateSettings(name, email, phone, errors);
+
+        return errors.Count > 0
+            ? Result<Participant>.Failure(errors)
+            : Result<Participant>.Success(new Participant(
+                name.Trim(),
+                email: string.IsNullOrWhiteSpace(email) ? null : email.Trim(),
+                phone: string.IsNullOrWhiteSpace(phone) ? null : phone.Trim()));
     }
 
-    public class HeadToHeadStatistics
+    public Result Update(
+        string name,
+        string? email = null,
+        string? phone = null)
     {
-        public int Participant1Id { get; set; }
-        public string Participant1Name { get; set; } = string.Empty;
-        public int Participant2Id { get; set; }
-        public string Participant2Name { get; set; } = string.Empty;
-        public int TotalMatches { get; set; }
-        public int Participant1Wins { get; set; }
-        public int Participant2Wins { get; set; }
-        public int Draws { get; set; }
-        public int Participant1Goals { get; set; }
-        public int Participant2Goals { get; set; }
+        var errors = new List<DomainError>();
+
+        ValidateSettings(name, email, phone, errors);
+
+        if (errors.Count > 0)
+        {
+            return Result.Failure(errors);
+        }
+
+        Name = name.Trim();
+        Email = string.IsNullOrWhiteSpace(email) ? null : email.Trim();
+        Phone = string.IsNullOrWhiteSpace(phone) ? null : phone.Trim();
+
+        return Result.Success();
     }
 
-    public class ParticipantStanding
+    private static void ValidateSettings(string name, string? email, string? phone, List<DomainError> errors)
     {
-        public int ParticipantId { get; set; }
-        public string ParticipantName { get; set; } = string.Empty;
-        public int MatchesPlayed { get; set; }
-        public int Wins { get; set; }
-        public int Draws { get; set; }
-        public int Losses { get; set; }
-        public int GoalsFor { get; set; }
-        public int GoalsAgainst { get; set; }
-        public int Points { get; set; }
-        public int GoalDifference { get; set; }
+        DomainValidators.ValidateName(
+            name, errors, MAX_NAME_LENGTH,
+            nameof(Name), displayName: "Имя участника",
+            isRequired: true);
+
+        if (!string.IsNullOrWhiteSpace(email))
+        {
+            var trimmedEmail = email.Trim();
+            if (trimmedEmail.Length > MAX_EMAIL_LENGTH)
+            {
+                errors.Add(new(nameof(Email), $"Email не должен превышать {MAX_EMAIL_LENGTH} символов."));
+            }
+            else if (!EmailRegex().IsMatch(trimmedEmail))
+            {
+                errors.Add(new(nameof(Email), "Некорректный формат email."));
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(phone))
+        {
+            var trimmedPhone = phone.Trim();
+            if (trimmedPhone.Length > MAX_PHONE_LENGTH)
+            {
+                errors.Add(new(nameof(Phone), $"Телефон не должен превышать {MAX_PHONE_LENGTH} символов."));
+            }
+            else if (!PhoneRegex().IsMatch(trimmedPhone))
+            {
+                errors.Add(new(nameof(Phone), "Телефон должен соответствовать формату +375 (XX) XXX-XX-XX."));
+            }
+        }
     }
+
+    [GeneratedRegex(EMAIL_REGEX)]
+    private static partial Regex EmailRegex();
+    [GeneratedRegex(PHONE_REGEX)]
+    private static partial Regex PhoneRegex();
 }

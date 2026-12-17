@@ -1,10 +1,10 @@
-﻿using TournamentApp.Domain.Common;
+using TournamentApp.Domain.Common;
 
 namespace TournamentApp.Domain.Models.Tournaments;
 
 public sealed class TournamentParticipant
 {
-    private const int MAX_TEAM_NAME_LENGTH = 100;
+    public const int MAX_TEAM_NAME_LENGTH = 100;
 
     private TournamentParticipant() { }
 
@@ -35,10 +35,9 @@ public sealed class TournamentParticipant
     {
         var errors = new List<DomainError>();
 
-        if (participantId <= 0)
-        {
-            errors.Add(new(nameof(ParticipantId), "Некорректный участник."));
-        }
+        DomainValidators.ValidateId(
+            participantId, errors,
+            nameof(ParticipantId), "Некорректный участник.");
 
         DomainValidators.ValidateName(
             teamName, errors, MAX_TEAM_NAME_LENGTH,

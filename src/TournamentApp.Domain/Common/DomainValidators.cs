@@ -54,4 +54,16 @@ public static class DomainValidators
             errors.Add(new(fieldName, errorMessage));
         }
     }
+
+    public static void ValidateId(
+        int id,
+        List<DomainError> errors,
+        string fieldName,
+        string errorMessage)
+    {
+        if (id <= 0)
+        {
+            errors.Add(new(fieldName, errorMessage));
+        }
+    }
 }

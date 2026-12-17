@@ -127,17 +127,27 @@ public sealed partial class Tournament
         return Result.Success();
     }
 
-    public Result SetWinner(Participant participant)
+    public Result SetWinner(int participantId)
     {
-        if (!_tournamentParticipants.Any(x => x.ParticipantId == participant.Id))
+        var errors = new List<DomainError>();
+
+        DomainValidators.ValidateId(participantId, errors,
+            nameof(WinnerId), "Неверный идентификатор победителя");
+
+        if (errors.Count == 0 &&
+            !_tournamentParticipants.Any(x => x.ParticipantId == participantId))
         {
-            return Result.Failure(nameof(Winner),
-                "Победителем не может быть команда не из этого турнира.");
+            errors.Add(new(nameof(Winner),
+                "Победителем не может быть команда не из этого турнира."));
+        }
+
+        if (errors.Count > 0)
+        {
+            return Result.Failure(errors);
         }
 
         IsCompleted = true;
-        WinnerId = participant.Id;
-        Winner = participant;
+        WinnerId = participantId;
 
         return Result.Success();
     }

@@ -3,19 +3,17 @@ using TournamentApp.Domain.Enums;
 
 namespace TournamentApp.Domain.Models;
 
-public class League
+public sealed class League
 {
     public const int MAX_NAME_LENGTH = 100;
 
     private League(
-        int id,
         string name,
-        Country country,
+        int countryId,
         TeamGender gender)
     {
-        Id = id;
         Name = name;
-        Country = country;
+        CountryId = countryId;
         Gender = gender;
     }
 
@@ -23,21 +21,62 @@ public class League
     private League() { }
 #pragma warning restore CS8618 
 
-    public int Id { get; set; }
-    public string Name { get; set; } = string.Empty;
-    public Country Country { get; set; }
-    public TeamGender Gender { get; set; }
+    private readonly List<Team> _teams = [];
 
-    public static Result<League> Create(int id, string name, Country country, TeamGender teamGender)
+    public int Id { get; private set; }
+    public string Name { get; private set; } = string.Empty;
+    public int CountryId { get; private set; }
+    public Country Country { get; private set; } = null!;
+    public TeamGender Gender { get; private set; }
+
+    public IReadOnlyCollection<Team> Teams => _teams.AsReadOnly();
+
+    public static Result<League> Create(string name, int countryId, TeamGender teamGender)
     {
         var errors = new List<DomainError>();
 
-        DomainValidators.ValidateName(name, errors, MAX_NAME_LENGTH);
+        ValidateSettings(name, countryId, teamGender, errors);
 
         return errors.Count > 0
             ? Result<League>.Failure(errors)
-            : Result<League>.Success(new League(id, name.Trim(), country, teamGender));
+            : Result<League>.Success(new League(name.Trim(), countryId, teamGender));
     }
 
-    public ICollection<Team> Teams { get; set; } = new List<Team>();
+    public Result Update(string name, int countryId, TeamGender teamGender)
+    {
+        var errors = new List<DomainError>();
+
+        ValidateSettings(name, countryId, teamGender, errors);
+
+        if (errors.Count > 0)
+        {
+            return Result.Failure(errors);
+        }
+
+        Name = name.Trim();
+        CountryId = countryId;
+        Gender = teamGender;
+
+        return Result.Success();
+    }
+
+    private static void ValidateSettings(
+        string name,
+        int countryId,
+        TeamGender teamGender,
+        List<DomainError> errors)
+    {
+        DomainValidators.ValidateName(
+            name, errors, MAX_NAME_LENGTH,
+            nameof(Name), displayName: "Название лиги",
+            isRequired: true);
+
+        DomainValidators.ValidateEnum(
+            teamGender, errors,
+            nameof(Gender), "Выбран неверный пол лиги.");
+
+        DomainValidators.ValidateId(
+            countryId, errors,
+            nameof(CountryId), "Выбрана неверная страна.");
+    }
 }

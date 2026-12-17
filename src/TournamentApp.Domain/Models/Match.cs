@@ -1,46 +1,156 @@
+using TournamentApp.Domain.Common;
 using TournamentApp.Domain.Enums;
 using TournamentApp.Domain.Models.Tournaments;
+using MatchType = TournamentApp.Domain.Enums.MatchType;
 
-namespace TournamentApp.Domain.Models
+namespace TournamentApp.Domain.Models;
+
+public sealed class Match
 {
-    public class Match
+    private Match(
+        int tournamentId,
+        int homeParticipantId,
+        int awayParticipantId,
+        MatchType type)
     {
-        public int Id { get; set; }
+        TournamentId = tournamentId;
+        HomeParticipantId = homeParticipantId;
+        AwayParticipantId = awayParticipantId;
+        Type = type;
+        IsCompleted = false;
+        CreatedAt = DateTime.Now;
+    }
 
-        public int TournamentId { get; set; }
-        public Tournament Tournament { get; set; } = null!;
+#pragma warning disable CS8618
+    private Match() { }
+#pragma warning restore CS8618
 
-        public int HomeParticipantId { get; set; }
-        public Participant HomeParticipant { get; set; } = null!;
+    public int Id { get; private set; }
 
-        public int AwayParticipantId { get; set; }
-        public Participant AwayParticipant { get; set; } = null!;
+    public int TournamentId { get; private set; }
+    public Tournament Tournament { get; private set; } = null!;
 
-        public int? HomeScore { get; set; }
-        public int? AwayScore { get; set; }
+    public int HomeParticipantId { get; private set; }
+    public Participant HomeParticipant { get; private set; } = null!;
 
-        public DateTime? PlayedAt { get; set; }
+    public int AwayParticipantId { get; private set; }
+    public Participant AwayParticipant { get; private set; } = null!;
 
-        public bool IsCompleted { get; set; } = false;
+    public int? HomeScore { get; private set; }
+    public int? AwayScore { get; private set; }
 
-        public Enums.MatchType Type { get; set; } = Domain.Enums.MatchType.Group;
+    public DateTime? PlayedAt { get; private set; }
 
-        public DateTime CreatedAt { get; set; } = DateTime.Now;
+    public bool IsCompleted { get; private set; }
 
-        public MatchResult Result
+    public MatchType Type { get; private set; } = MatchType.Group;
+
+    public DateTime CreatedAt { get; private set; }
+
+    public MatchResult Result
+    {
+        get
         {
-            get
+            if (!IsCompleted || HomeScore == null || AwayScore == null)
             {
-                if (!IsCompleted || HomeScore == null || AwayScore == null)
-                    return MatchResult.NotPlayed;
-
-                if (HomeScore > AwayScore)
-                    return MatchResult.HomeWin;
-                else if (AwayScore > HomeScore)
-                    return MatchResult.AwayWin;
-                else
-                    return MatchResult.Draw;
+                return MatchResult.NotPlayed;
             }
+
+            if (HomeScore > AwayScore)
+            {
+                return MatchResult.HomeWin;
+            }
+
+            if (AwayScore > HomeScore)
+            {
+                return MatchResult.AwayWin;
+            }
+
+            return MatchResult.Draw;
         }
     }
+
+    public static Result<Match> Create(
+        int tournamentId,
+        int homeParticipantId,
+        int awayParticipantId,
+        MatchType type = MatchType.Group)
+    {
+        var errors = new List<DomainError>();
+
+        if (tournamentId < 0)
+        {
+            errors.Add(new(nameof(TournamentId), "Некорректный идентификатор турнира."));
+        }
+
+        DomainValidators.ValidateId(
+            homeParticipantId, errors,
+            nameof(HomeParticipantId), "Некорректный домашний участник.");
+
+        DomainValidators.ValidateId(
+            awayParticipantId, errors,
+            nameof(AwayParticipantId), "Некорректный гостевой участник.");
+
+        if (homeParticipantId > 0 && homeParticipantId == awayParticipantId)
+        {
+            errors.Add(new(nameof(AwayParticipantId), "Участник не может играть сам с собой."));
+        }
+
+        DomainValidators.ValidateEnum(
+            type, errors,
+            nameof(Type), "Указан неверный тип матча.");
+
+        return errors.Count > 0
+            ? Result<Match>.Failure(errors)
+            : Result<Match>.Success(new Match(tournamentId, homeParticipantId, awayParticipantId, type));
+    }
+
+    public Result RecordResult(int homeScore, int awayScore, DateTime? playedAt = null)
+    {
+        var errors = new List<DomainError>();
+
+        if (homeScore < 0)
+        {
+            errors.Add(new(nameof(HomeScore), "Счёт не может быть отрицательным."));
+        }
+
+        if (awayScore < 0)
+        {
+            errors.Add(new(nameof(AwayScore), "Счёт не может быть отрицательным."));
+        }
+
+        if (errors.Count > 0)
+        {
+            return Common.Result.Failure(errors);
+        }
+
+        HomeScore = homeScore;
+        AwayScore = awayScore;
+        IsCompleted = true;
+        PlayedAt = playedAt ?? DateTime.Now;
+
+        return Common.Result.Success();
+    }
+
+    public void ResetResult()
+    {
+        HomeScore = null;
+        AwayScore = null;
+        PlayedAt = null;
+        IsCompleted = false;
+    }
+
+    public int? GetWinnerId() => Result switch
+    {
+        MatchResult.HomeWin => HomeParticipantId,
+        MatchResult.AwayWin => AwayParticipantId,
+        _ => null
+    };
+
+    public int? GetLoserId() => Result switch
+    {
+        MatchResult.HomeWin => AwayParticipantId,
+        MatchResult.AwayWin => HomeParticipantId,
+        _ => null
+    };
 }
