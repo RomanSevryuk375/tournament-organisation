@@ -9,6 +9,7 @@ public sealed partial class Tournament
     public const int MAX_MATCHES_COUNT = 5;
     public const int MAX_PARTICIPANTS = 6;
     public const int MIN_PARTICIPANTS = 2;
+    public const int MAX_NAME_LENGTH = 100;
 
     private Tournament(
         DateTime startDate,
@@ -45,10 +46,10 @@ public sealed partial class Tournament
     public bool IsCompleted { get; private set; } = false;
     public bool PlayoffGenerated { get; private set; } = false;
     public bool HasThirdPlaceMatch { get; private set; }
-    public bool HasStarted => _matches.Count > 0 || PlayoffGenerated || IsCompleted;
+    public int? WinnerId { get; private set; }
     public DateTime CreatedAt { get; private set; }
 
-    public int? WinnerId { get; private set; }
+    public bool HasStarted => _matches.Count > 0 || PlayoffGenerated || IsCompleted;
     public Participant? Winner { get; private set; }
 
     public IReadOnlyCollection<TournamentParticipant> TournamentParticipants => _tournamentParticipants.AsReadOnly();

@@ -27,6 +27,7 @@ public sealed class Team
     public string Name { get; private set; } = string.Empty;
     public decimal Stars { get; private set; } = 3.0m;
     public int LeagueId { get; private set; }
+
     public League League { get; private set; } = null!;
 
     public static Result<Team> Create(string name, decimal stars, int leagueId)

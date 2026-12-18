@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
-using TournamentApp.Application.Data;
 using TournamentApp.Application.Interfaces;
+using TournamentApp.Application.Persistence;
 using TournamentApp.Domain.Models;
 using TournamentApp.Domain.Models.Tournaments;
 

@@ -21,31 +21,23 @@ public sealed class Match
         CreatedAt = DateTime.Now;
     }
 
-#pragma warning disable CS8618
     private Match() { }
-#pragma warning restore CS8618
 
     public int Id { get; private set; }
 
     public int TournamentId { get; private set; }
-    public Tournament Tournament { get; private set; } = null!;
-
     public int HomeParticipantId { get; private set; }
-    public Participant HomeParticipant { get; private set; } = null!;
-
     public int AwayParticipantId { get; private set; }
-    public Participant AwayParticipant { get; private set; } = null!;
-
     public int? HomeScore { get; private set; }
     public int? AwayScore { get; private set; }
-
     public DateTime? PlayedAt { get; private set; }
-
     public bool IsCompleted { get; private set; }
-
     public MatchType Type { get; private set; } = MatchType.Group;
-
     public DateTime CreatedAt { get; private set; }
+
+    public Tournament Tournament { get; private set; } = null!;
+    public Participant HomeParticipant { get; private set; } = null!;
+    public Participant AwayParticipant { get; private set; } = null!;
 
     public MatchResult Result
     {

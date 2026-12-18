@@ -26,9 +26,9 @@ public sealed class League
     public int Id { get; private set; }
     public string Name { get; private set; } = string.Empty;
     public int CountryId { get; private set; }
-    public Country Country { get; private set; } = null!;
     public TeamGender Gender { get; private set; }
 
+    public Country Country { get; private set; } = null!;
     public IReadOnlyCollection<Team> Teams => _teams.AsReadOnly();
 
     public static Result<League> Create(string name, int countryId, TeamGender teamGender)

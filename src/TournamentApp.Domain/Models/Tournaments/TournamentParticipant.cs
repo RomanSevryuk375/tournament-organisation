@@ -20,13 +20,12 @@ public sealed class TournamentParticipant
     }
 
     public int TournamentId { get; private set; }
-    public Tournament Tournament { get; private set; } = null!;
-
     public int ParticipantId { get; private set; }
-    public Participant Participant { get; private set; } = null!;
-
     public string? TeamName { get; private set; }
     public DateTime JoinedAt { get; private set; }
+
+    public Tournament Tournament { get; private set; } = null!;
+    public Participant Participant { get; private set; } = null!;
 
     internal static Result<TournamentParticipant> Create(
         int tournamentId,

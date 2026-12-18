@@ -2,8 +2,8 @@ using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using System.Data;
-using TournamentApp.Application.Data;
 using TournamentApp.Application.Interfaces;
+using TournamentApp.Application.Persistence;
 using TournamentApp.Domain.Models;
 
 namespace TournamentApp.Application.Services;
