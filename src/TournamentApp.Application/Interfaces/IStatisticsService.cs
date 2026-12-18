@@ -1,4 +1,5 @@
-﻿using TournamentApp.Domain.Models;
+﻿using TournamentApp.Application.DTOs;
+using TournamentApp.Domain.Models;
 
 namespace TournamentApp.Application.Interfaces;
 

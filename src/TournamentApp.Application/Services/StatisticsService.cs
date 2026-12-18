@@ -1,6 +1,7 @@
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Configuration;
 using System.Data;
+using TournamentApp.Application.DTOs;
 using TournamentApp.Application.Interfaces;
 using TournamentApp.Domain.Models;
 
