@@ -152,4 +152,11 @@ public sealed partial class Tournament
 
         return Result.Success();
     }
+
+    public void ClearWinner()
+    {
+        IsCompleted = false;
+        WinnerId = null;
+        Winner = null;
+    }
 }

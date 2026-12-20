@@ -10,7 +10,11 @@ public static class StandingsCalculator
     {
         var standings = tournament.TournamentParticipants.ToDictionary(
             x => x.ParticipantId,
-            p => new StandingRow { ParticipantId = p.ParticipantId });
+            p => new StandingRow
+            {
+                ParticipantId = p.ParticipantId,
+                ParticipantName = p.TeamName
+            });
 
         var validMatches = tournament.Matches.Where(x =>
             x.Type is MatchType.Group &&
@@ -69,11 +73,26 @@ public static class StandingsCalculator
             .ToList()
             .AsReadOnly();
     }
+
+    public static void GenerateRandomGroupResults(Tournament tournament)
+    {
+        var unCompletedMatches = tournament.Matches.Where(m =>
+            m.Type is MatchType.Group &&
+            !m.IsCompleted);
+        foreach (var match in unCompletedMatches)
+        {
+            match.RecordResult(
+                homeScore: Random.Shared.Next(0, 6),
+                awayScore: Random.Shared.Next(0, 6),
+                null);
+        }
+    }
 }
 
 public sealed record StandingRow
 {
     public int ParticipantId { get; internal set; }
+    public string? ParticipantName { get; internal set; }
     public int MatchesPlayed { get; internal set; }
     public int Wins { get; internal set; }
     public int Draws { get; internal set; }

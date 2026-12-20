@@ -1,4 +1,4 @@
-namespace TournamentApp.Domain.Models;
+namespace TournamentApp.Application.DTOs;
 
 public class HeadToHeadStatistics
 {
@@ -12,4 +12,5 @@ public class HeadToHeadStatistics
     public int Draws { get; set; }
     public int Participant1Goals { get; set; }
     public int Participant2Goals { get; set; }
+    public List<MatchSummaryDto> HighestScoringMatches { get; set; } = [];
 }

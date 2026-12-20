@@ -1,242 +1,287 @@
-using Microsoft.Data.SqlClient;
-using Microsoft.Extensions.Configuration;
-using System.Data;
+using Microsoft.EntityFrameworkCore;
 using TournamentApp.Application.Interfaces;
-using TournamentApp.Domain.Models;
+using TournamentApp.Application.Persistence;
+using TournamentApp.Domain.Common;
+using TournamentApp.Domain.Engines;
+using TournamentApp.Domain.Models.Tournaments;
+using Match = TournamentApp.Domain.Models.Match;
+using MatchType = TournamentApp.Domain.Enums.MatchType;
 
 namespace TournamentApp.Application.Services;
 
-public class MatchService(IConfiguration configuration) : IMatchService
+public sealed class MatchService(TournamentDbContext context) : IMatchService
 {
-    private readonly string _connectionString = configuration.GetConnectionString("DefaultConnection") ??
-                           throw new ArgumentException("Connection string not found");
+    private readonly TournamentDbContext _context = context;
 
-    public async Task<List<Match>> GetTournamentMatchesAsync(int tournamentId)
+    public async Task<List<Match>> GetTournamentMatchesAsync(
+        int tournamentId,
+        CancellationToken cancellationToken = default)
     {
-        var matches = new List<Match>();
-
-        using var connection = new SqlConnection(_connectionString);
-        await connection.OpenAsync();
-
-        using var command = new SqlCommand("sp_GetTournamentMatches", connection)
-        {
-            CommandType = CommandType.StoredProcedure
-        };
-        command.Parameters.AddWithValue("@TournamentId", tournamentId);
-
-        using var reader = await command.ExecuteReaderAsync();
-        while (await reader.ReadAsync())
-        {
-            var homeParticipant = new Participant
-            {
-                Id = reader.GetInt32("HomeParticipantId"),
-                Name = reader.GetString("HomeParticipantName")
-            };
-            var awayParticipant = new Participant
-            {
-                Id = reader.GetInt32("AwayParticipantId"),
-                Name = reader.GetString("AwayParticipantName")
-            };
-
-            var match = new Match
-            {
-                Id = reader.GetInt32("Id"),
-                TournamentId = reader.GetInt32("TournamentId"),
-                HomeParticipantId = reader.GetInt32("HomeParticipantId"),
-                AwayParticipantId = reader.GetInt32("AwayParticipantId"),
-                HomeScore = reader.IsDBNull("HomeScore") ? null : reader.GetInt32("HomeScore"),
-                AwayScore = reader.IsDBNull("AwayScore") ? null : reader.GetInt32("AwayScore"),
-                PlayedAt = reader.IsDBNull("PlayedAt") ? null : reader.GetDateTime("PlayedAt"),
-                IsCompleted = reader.GetBoolean("IsCompleted"),
-                Type = (Domain.Enums.MatchType)reader.GetInt32("Type"),
-                CreatedAt = reader.GetDateTime("CreatedAt"),
-                HomeParticipant = homeParticipant,
-                AwayParticipant = awayParticipant
-            };
-
-            matches.Add(match);
-        }
-
-        return matches;
+        return await _context.Matches
+            .Where(x => x.TournamentId == tournamentId)
+            .Include(m => m.HomeParticipant)
+            .Include(m => m.AwayParticipant)
+            .OrderBy(m => m.Type)
+                .ThenBy(m => m.Id)
+            .AsNoTracking()
+            .ToListAsync(cancellationToken);
     }
 
-    public async Task<Match?> GetMatchByIdAsync(int matchId)
+    public async Task<Result<Match>> GetMatchByIdAsync(
+        int matchId,
+        CancellationToken cancellationToken = default)
     {
-        using var connection = new SqlConnection(_connectionString);
-        await connection.OpenAsync();
-
-        using var command = new SqlCommand("sp_GetMatchById", connection)
+        var existing = await _context.Matches
+            .Include(x => x.HomeParticipant)
+            .Include(x => x.AwayParticipant)
+            .Include(x => x.Tournament)
+            .ThenInclude(t => t.TournamentParticipants)
+            .AsNoTracking()
+            .FirstOrDefaultAsync(x => x.Id == matchId, cancellationToken);
+        if (existing is null)
         {
-            CommandType = CommandType.StoredProcedure
-        };
-        command.Parameters.AddWithValue("@MatchId", matchId);
-
-        using var reader = await command.ExecuteReaderAsync();
-        if (await reader.ReadAsync())
-        {
-            var homeParticipant = new Participant
-            {
-                Id = reader.GetInt32("HomeParticipantId"),
-                Name = reader.GetString("HomeParticipantName")
-            };
-            var awayParticipant = new Participant
-            {
-                Id = reader.GetInt32("AwayParticipantId"),
-                Name = reader.GetString("AwayParticipantName")
-            };
-            var tournament = new Tournament
-            {
-                Id = reader.GetInt32("TournamentId"),
-                Name = reader.IsDBNull("TournamentName") ? null : reader.GetString("TournamentName")
-            };
-
-            return new Match
-            {
-                Id = reader.GetInt32("Id"),
-                TournamentId = reader.GetInt32("TournamentId"),
-                HomeParticipantId = reader.GetInt32("HomeParticipantId"),
-                AwayParticipantId = reader.GetInt32("AwayParticipantId"),
-                HomeScore = reader.IsDBNull("HomeScore") ? null : reader.GetInt32("HomeScore"),
-                AwayScore = reader.IsDBNull("AwayScore") ? null : reader.GetInt32("AwayScore"),
-                PlayedAt = reader.IsDBNull("PlayedAt") ? null : reader.GetDateTime("PlayedAt"),
-                IsCompleted = reader.GetBoolean("IsCompleted"),
-                Type = (Domain.Enums.MatchType)reader.GetInt32("Type"),
-                CreatedAt = reader.GetDateTime("CreatedAt"),
-                HomeParticipant = homeParticipant,
-                AwayParticipant = awayParticipant,
-                Tournament = tournament
-            };
+            return Result<Match>.Failure(string.Empty,
+                $"Матч с Id {matchId} не найден.");
         }
 
-        return null;
+        return Result<Match>.Success(existing);
     }
 
-    public async Task<bool> UpdateMatchResultAsync(int matchId, int? homeScore, int? awayScore, bool isCompleted)
+    public async Task<Result> UpdateMatchResultAsync(
+        UpdateMatchResultRequest request,
+        CancellationToken cancellationToken = default)
     {
-        using var connection = new SqlConnection(_connectionString);
-        await connection.OpenAsync();
+        var tournament = await _context.Tournaments
+            .Include(t => t.Matches)
+            .Include(t => t.TournamentParticipants)
+            .FirstOrDefaultAsync(t => t.Matches.Any(m => m.Id == request.MatchId), cancellationToken);
 
-        var match = await GetMatchByIdAsync(matchId);
-        if (match == null) return false;
-
-        using var command = new SqlCommand("sp_UpdateMatchResult", connection)
+        var existing = tournament?.Matches.FirstOrDefault(m => m.Id == request.MatchId);
+        if (tournament is null || existing is null)
         {
-            CommandType = CommandType.StoredProcedure
-        };
-        command.Parameters.AddWithValue("@MatchId", matchId);
-        command.Parameters.AddWithValue("@HomeScore", (object?)homeScore ?? DBNull.Value);
-        command.Parameters.AddWithValue("@AwayScore", (object?)awayScore ?? DBNull.Value);
-        command.Parameters.AddWithValue("@IsCompleted", isCompleted);
+            return Result.Failure(string.Empty,
+                $"Матч с Id {request.MatchId} не найден.");
+        }
 
-        using var reader = await command.ExecuteReaderAsync();
-        await reader.ReadAsync();
-        var success = reader.GetInt32("RowsAffected") > 0;
-
-        if (success && isCompleted)
+        if (!request.IsCompleted)
         {
-            if (match.Type == Domain.Enums.MatchType.Playoff)
+            existing.ResetResult();
+            if (IsDecidingMatch(existing) && tournament.IsCompleted)
             {
-                try
+                tournament.ClearWinner();
+            }
+
+            await _context.SaveChangesAsync(cancellationToken);
+            return Result.Success();
+        }
+
+        if (!HasScore(request))
+        {
+            return Result.Failure(string.Empty,
+                "Укажите счёт для завершённого матча.");
+        }
+
+        var result = existing.RecordResult(
+            request.HomeScore!.Value,
+            request.AwayScore!.Value,
+            request.PlayedAt);
+        if (result.IsFailure)
+        {
+            return result;
+        }
+
+        if (existing.Type is MatchType.Playoff)
+        {
+            var finalResult = TryGenerateFinal(tournament);
+            if (finalResult.IsFailure)
+            {
+                return finalResult;
+            }
+        }
+        else if (IsDecidingMatch(existing))
+        {
+            var winnerResult = TryDetermineWinner(tournament);
+            if (winnerResult.IsFailure)
+            {
+                return winnerResult;
+            }
+        }
+
+        await _context.SaveChangesAsync(cancellationToken);
+
+        return Result.Success();
+    }
+
+    public async Task<Result> GeneratePlayoffAsync(
+        int tournamentId,
+        CancellationToken cancellationToken = default)
+    {
+        var tournament = await LoadTournamentForPlayoffAsync(tournamentId, cancellationToken);
+        if (tournament is null)
+        {
+            return Result.Failure(string.Empty,
+                $"Турнир с Id {tournamentId} не найден.");
+        }
+
+        if (!tournament.CanGeneratePlayoff())
+        {
+            return Result.Failure(string.Empty,
+                $"Невозможно сгенерировать плей-офф для турнира с Id {tournamentId}.");
+        }
+
+        var playoffMatches = PlayoffGenerator.GeneratePlayoff(tournament);
+        if (playoffMatches.IsFailure)
+        {
+            return playoffMatches;
+        }
+
+        var result = tournament.GeneratePlayoff(playoffMatches.Value);
+        if (result.IsFailure)
+        {
+            return result;
+        }
+
+        await _context.SaveChangesAsync(cancellationToken);
+
+        return result;
+    }
+
+    public async Task<Result> RegeneratePlayoffAsync(
+        int tournamentId,
+        CancellationToken cancellationToken = default)
+    {
+        var tournament = await LoadTournamentForPlayoffAsync(tournamentId, cancellationToken);
+        if (tournament is null)
+        {
+            return Result.Failure(string.Empty,
+                $"Турнир с Id {tournamentId} не найден.");
+        }
+
+        var playoffMatches = PlayoffGenerator.GeneratePlayoff(tournament);
+        if (playoffMatches.IsFailure)
+        {
+            return playoffMatches;
+        }
+
+        var result = tournament.RegeneratePlayoff(playoffMatches.Value);
+        if (result.IsFailure)
+        {
+            return result;
+        }
+
+        await _context.SaveChangesAsync(cancellationToken);
+
+        return result;
+    }
+
+    public async Task<Result> GenerateFinalAsync(
+        int tournamentId,
+        CancellationToken cancellationToken = default)
+    {
+        var tournament = await LoadTournamentForPlayoffAsync(tournamentId, cancellationToken);
+        if (tournament is null)
+        {
+            return Result.Failure(string.Empty,
+                $"Турнир с Id {tournamentId} не найден.");
+        }
+
+        var finalMatches = PlayoffGenerator.GenerateFinalStage(tournament);
+        if (finalMatches.IsFailure)
+        {
+            return finalMatches;
+        }
+
+        foreach (var match in finalMatches.Value)
+        {
+            var result = tournament.AddMatch(match);
+            if (result.IsFailure)
+            {
+                return result;
+            }
+        }
+
+        await _context.SaveChangesAsync(cancellationToken);
+
+        return Result.Success();
+    }
+
+    public async Task<Result> GenerateRandomGroupResultsAsync(
+        int tournamentId,
+        CancellationToken cancellationToken = default)
+    {
+        var tournament = await _context.Tournaments
+            .Include(x => x.Matches)
+            .FirstOrDefaultAsync(x => x.Id == tournamentId, cancellationToken);
+        if (tournament is null)
+        {
+            return Result.Failure(string.Empty,
+                $"Турнир с Id {tournamentId} не найден.");
+        }
+
+        StandingsCalculator.GenerateRandomGroupResults(tournament);
+
+        await _context.SaveChangesAsync(cancellationToken);
+
+        return Result.Success();
+    }
+
+    private Task<Tournament?> LoadTournamentForPlayoffAsync(
+        int tournamentId,
+        CancellationToken cancellationToken)
+    {
+        return _context.Tournaments
+            .Include(x => x.Matches)
+            .Include(x => x.TournamentParticipants)
+            .FirstOrDefaultAsync(x => x.Id == tournamentId, cancellationToken);
+    }
+
+    private static bool IsDecidingMatch(Match existing)
+    {
+        return existing.Type is MatchType.Final or MatchType.ThirdPlace;
+    }
+
+    private static bool HasScore(UpdateMatchResultRequest request)
+    {
+        return request.HomeScore.HasValue && request.AwayScore.HasValue;
+    }
+
+    private static Result TryGenerateFinal(Tournament tournament)
+    {
+        var finalStage = PlayoffGenerator.GenerateFinalStage(tournament);
+        if (finalStage.IsSuccess)
+        {
+            foreach (var match in finalStage.Value)
+            {
+                var addResult = tournament.AddMatch(match);
+                if (addResult.IsFailure)
                 {
-                    await GenerateFinalAsync(match.TournamentId);
-                }
-                catch
-                {
+                    return addResult;
                 }
             }
-            else if (match.Type == Domain.Enums.MatchType.Final)
-            {
-                await CompleteTournamentAsync(match.TournamentId);
-            }
         }
 
-        return success;
+        return Result.Success();
     }
 
-    private async Task CompleteTournamentAsync(int tournamentId)
+    private static Result TryDetermineWinner(Tournament tournament)
     {
-        using var connection = new SqlConnection(_connectionString);
-        await connection.OpenAsync();
-
-        int? winnerId = null;
-
-        using var finalCommand = new SqlCommand(@"
-                SELECT HomeParticipantId, AwayParticipantId, HomeScore, AwayScore
-                FROM Matches 
-                WHERE TournamentId = @TournamentId 
-                    AND Type = 2 
-                    AND IsCompleted = 1 
-                    AND HomeScore IS NOT NULL 
-                    AND AwayScore IS NOT NULL", connection);
-        finalCommand.Parameters.AddWithValue("@TournamentId", tournamentId);
-
-        using var finalReader = await finalCommand.ExecuteReaderAsync();
-        if (await finalReader.ReadAsync())
+        var winner = PlayoffGenerator.DetermineWinner(tournament);
+        if (winner.IsSuccess)
         {
-            var homeScore = finalReader.GetInt32("HomeScore");
-            var awayScore = finalReader.GetInt32("AwayScore");
-            var homeParticipantId = finalReader.GetInt32("HomeParticipantId");
-            var awayParticipantId = finalReader.GetInt32("AwayParticipantId");
-
-            if (homeScore > awayScore)
+            var setWinnerResult = tournament.SetWinner(winner.Value);
+            if (setWinnerResult.IsFailure)
             {
-                winnerId = homeParticipantId;
-            }
-            else if (awayScore > homeScore)
-            {
-                winnerId = awayParticipantId;
-            }
-        }
-        finalReader.Close();
-
-        if (winnerId == null)
-        {
-            using var standingsCommand = new SqlCommand(@"
-                    SELECT TOP 1 ParticipantId 
-                    FROM vw_TournamentStandings 
-                    WHERE TournamentId = @TournamentId 
-                    ORDER BY Points DESC, GoalDifference DESC, GoalsFor DESC", connection);
-            standingsCommand.Parameters.AddWithValue("@TournamentId", tournamentId);
-
-            var result = await standingsCommand.ExecuteScalarAsync();
-            if (result != null)
-            {
-                winnerId = (int)result;
+                return setWinnerResult;
             }
         }
 
-        if (winnerId.HasValue)
-        {
-            using var updateCommand = new SqlCommand(@"
-                    UPDATE Tournaments 
-                    SET IsCompleted = 1, WinnerId = @WinnerId 
-                    WHERE Id = @TournamentId", connection);
-            updateCommand.Parameters.AddWithValue("@TournamentId", tournamentId);
-            updateCommand.Parameters.AddWithValue("@WinnerId", winnerId.Value);
-
-            await updateCommand.ExecuteNonQueryAsync();
-        }
-    }
-
-    public async Task<bool> GenerateFinalAsync(int tournamentId)
-    {
-        using var connection = new SqlConnection(_connectionString);
-        await connection.OpenAsync();
-
-        using var command = new SqlCommand("sp_GenerateFinal", connection)
-        {
-            CommandType = CommandType.StoredProcedure
-        };
-        command.Parameters.AddWithValue("@TournamentId", tournamentId);
-
-        using var reader = await command.ExecuteReaderAsync();
-        await reader.ReadAsync();
-        var success = reader.GetInt32("Success");
-        var errorMessage = reader.GetString("ErrorMessage");
-
-        if (!string.IsNullOrEmpty(errorMessage))
-            return false;
-
-        return success == 1;
+        return Result.Success();
     }
 }
+
+public sealed record UpdateMatchResultRequest(
+    int MatchId,
+    int? HomeScore,
+    int? AwayScore,
+    bool IsCompleted = true,
+    DateTime? PlayedAt = null);

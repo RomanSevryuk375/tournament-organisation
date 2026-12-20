@@ -1,4 +1,4 @@
-namespace TournamentApp.Domain.Models;
+namespace TournamentApp.Application.DTOs;
 
 public class ParticipantStatistics
 {
