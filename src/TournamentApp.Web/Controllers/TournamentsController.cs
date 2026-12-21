@@ -1,6 +1,10 @@
+using FluentValidation;
 using Microsoft.AspNetCore.Mvc;
 using TournamentApp.Application.Interfaces;
-using TournamentApp.Domain.Models.Tournaments;
+using TournamentApp.Domain.Common;
+using TournamentApp.Domain.Enums;
+using TournamentApp.Web.Extensions;
+using TournamentApp.Web.ViewModels.Tournaments;
 
 namespace TournamentApp.Web.Controllers;
 
@@ -9,163 +13,273 @@ public class TournamentsController(
     IParticipantService participantService,
     IMatchService matchService,
     IStatisticsService statisticsService,
-    ITeamService teamService) : Controller
+    ITeamService teamService,
+    ILeagueService leagueService,
+    IValidator<CreateTournamentViewModel> createValidator,
+    IValidator<EditTournamentViewModel> editValidator) : Controller
 {
     private readonly ITournamentService _tournamentService = tournamentService;
     private readonly IParticipantService _participantService = participantService;
     private readonly IMatchService _matchService = matchService;
     private readonly IStatisticsService _statisticsService = statisticsService;
     private readonly ITeamService _teamService = teamService;
+    private readonly ILeagueService _leagueService = leagueService;
+    private readonly IValidator<CreateTournamentViewModel> _createValidator = createValidator;
+    private readonly IValidator<EditTournamentViewModel> _editValidator = editValidator;
 
-    public async Task<IActionResult> Index(int? participantCount, List<int>? participantIds)
+    public async Task<IActionResult> Index(
+        int? participantCount,
+        List<int>? participantIds,
+        TournamentType? type,
+        TeamGender? gender,
+        CancellationToken cancellationToken = default)
     {
-        int? normalizedCount = participantCount is > 0 ? participantCount : null;
-        var selectedIds = participantIds?.Where(id => id > 0).Distinct().ToList() ?? [];
+        var model = new TournamentIndexViewModel
+        {
+            SelectedParticipantCount = participantCount > 0 ? participantCount : null,
+            SelectedParticipantIds = participantIds?.Where(id => id > 0).Distinct().ToList() ?? [],
+            SelectedType = type.HasValue && Enum.IsDefined(type.Value) ? type : null,
+            SelectedGender = gender.HasValue && Enum.IsDefined(gender.Value) ? gender : null
+        };
 
-        var tournaments = await _tournamentService.GetAllTournamentsAsync(normalizedCount, selectedIds);
-        var participants = await _participantService.GetAllParticipantsAsync();
+        model.Tournaments = await _tournamentService.GetAllTournamentsAsync(
+            model.ToFilterRequest(),
+            cancellationToken);
+        model.Participants = await _participantService.GetAllParticipantsAsync(cancellationToken);
 
-        ViewBag.Participants = participants;
-        ViewBag.SelectedParticipantCount = normalizedCount;
-        ViewBag.SelectedParticipantIds = selectedIds;
-
-        return View(tournaments);
+        return View(model);
     }
 
-    public async Task<IActionResult> Create()
+    public Task<IActionResult> Create(CancellationToken cancellationToken = default) =>
+        CreateViewAsync(new CreateTournamentViewModel(), cancellationToken);
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Create(
+        CreateTournamentViewModel model,
+        CancellationToken cancellationToken = default)
     {
-        await PopulateCreateViewDataAsync();
-        return View(new Tournament());
+        if (!await ModelState.ValidateAsync(_createValidator, model, cancellationToken))
+        {
+            return await CreateViewAsync(model, cancellationToken);
+        }
+
+        var result = await _tournamentService.CreateTournamentAsync(model.ToCreateRequest(), cancellationToken);
+        if (result.IsFailure)
+        {
+            ModelState.AddDomainErrors(result.Errors);
+            return await CreateViewAsync(model, cancellationToken);
+        }
+
+        TempData["Success"] = "Турнир успешно создан!";
+        return RedirectToAction(nameof(Index));
+    }
+
+    public async Task<IActionResult> Standings(
+        int id,
+        CancellationToken cancellationToken = default)
+    {
+        var tournamentResult = await _tournamentService.GetTournamentByIdAsync(id, cancellationToken);
+        if (tournamentResult.IsFailure)
+        {
+            return NotFound();
+        }
+
+        var standingsResult = await _statisticsService.GetTournamentStandingsAsync(id, cancellationToken);
+        if (standingsResult.IsFailure)
+        {
+            return NotFound();
+        }
+
+        return View(new TournamentStandingsViewModel
+        {
+            Tournament = tournamentResult.Value,
+            Standings = standingsResult.Value
+        });
+    }
+
+    public async Task<IActionResult> Matches(
+        int id,
+        CancellationToken cancellationToken = default)
+    {
+        var tournamentResult = await _tournamentService.GetTournamentByIdAsync(id, cancellationToken);
+        if (tournamentResult.IsFailure)
+        {
+            return NotFound();
+        }
+
+        return View(new TournamentMatchesViewModel
+        {
+            Tournament = tournamentResult.Value,
+            Matches = await _matchService.GetTournamentMatchesAsync(id, cancellationToken)
+        });
+    }
+
+    public async Task<IActionResult> Edit(
+        int id,
+        string? returnUrl = null,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await _tournamentService.GetTournamentByIdAsync(id, cancellationToken);
+        if (result.IsFailure)
+        {
+            return NotFound();
+        }
+
+        var model = EditTournamentViewModel.FromTournament(
+            result.Value,
+            ResolveSafeReturnUrl(returnUrl));
+
+        model.Teams = await _teamService.GetAllTeamsWithLeagueAsync(cancellationToken);
+        model.Leagues = await _leagueService.GetAllLeaguesWithCountryAsync(cancellationToken);
+
+        return View(model);
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(Tournament tournament, List<int> participantIds, Dictionary<int, string> teamNames)
+    public async Task<IActionResult> Edit(
+        int id,
+        EditTournamentViewModel model,
+        CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(tournament.Name))
+        if (model.Id != 0 && model.Id != id)
         {
-            tournament.Name = tournament.StartDate.ToString("dd.MM.yyyy");
+            return BadRequest();
         }
 
-        if (ModelState.IsValid)
+        model.Id = id;
+        model.ReturnUrl = ResolveSafeReturnUrl(model.ReturnUrl);
+
+        if (!await ModelState.ValidateAsync(_editValidator, model, cancellationToken))
         {
-            if (participantIds == null || participantIds.Count < 3 || participantIds.Count > 5)
-            {
-                ModelState.AddModelError("", "Выберите от 3 до 5 участников");
-                await PopulateCreateViewDataAsync();
-                return View(tournament);
-            }
-
-            if (participantIds.Any(id => !teamNames.TryGetValue(id, out var teamName) || string.IsNullOrWhiteSpace(teamName)))
-            {
-                ModelState.AddModelError("", "Выберите команду из справочника для каждого участника");
-                await PopulateCreateViewDataAsync();
-                return View(tournament);
-            }
-
-            try
-            {
-                await _tournamentService.CreateTournamentAsync(tournament, participantIds, teamNames);
-                return RedirectToAction(nameof(Index));
-            }
-            catch (Exception ex)
-            {
-                ModelState.AddModelError("", "Ошибка при создании турнира: " + ex.Message);
-            }
+            return await EditViewAsync(model, id, cancellationToken);
         }
 
-        await PopulateCreateViewDataAsync();
-        return View(tournament);
+        var result = await _tournamentService.UpdateTournamentAsync(model.ToUpdateRequest(id), cancellationToken);
+        if (result.IsFailure)
+        {
+            ModelState.AddDomainErrors(result.Errors);
+            return await EditViewAsync(model, id, cancellationToken);
+        }
+
+        TempData["Success"] = "Настройки турнира обновлены.";
+        return model.ReturnUrl is not null
+            ? LocalRedirect(model.ReturnUrl)
+            : RedirectToAction(nameof(Index));
     }
 
-    private async Task PopulateCreateViewDataAsync()
+    public async Task<IActionResult> Delete(
+        int id,
+        CancellationToken cancellationToken = default)
     {
-        ViewBag.Participants = await _participantService.GetAllParticipantsAsync();
-        ViewBag.Teams = await _teamService.GetAllTeamsWithLeagueAsync();
-        ViewBag.Leagues = await _teamService.GetAllLeaguesWithCountryAsync();
-    }
-
-    public async Task<IActionResult> Details(int id)
-    {
-        var tournament = await _tournamentService.GetTournamentByIdAsync(id);
-        if (tournament == null)
+        var result = await _tournamentService.GetTournamentByIdAsync(id, cancellationToken);
+        if (result.IsFailure)
         {
-            return NotFound();
+            TempData["Error"] = result.ToErrorMessage();
+            return RedirectToAction(nameof(Index));
         }
 
-        return View(tournament);
+        return View(result.Value);
     }
 
-    public async Task<IActionResult> Standings(int id)
+    [HttpPost, ActionName("Delete")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeleteConfirmed(
+        int id,
+        CancellationToken cancellationToken = default)
     {
-        var tournament = await _tournamentService.GetTournamentByIdAsync(id);
-        if (tournament == null)
+        var result = await _tournamentService.DeleteTournamentAsync(id, cancellationToken);
+        if (result.IsFailure)
         {
-            return NotFound();
+            TempData["Error"] = result.ToErrorMessage();
+        }
+        else
+        {
+            TempData["Success"] = "Турнир успешно удален!";
         }
 
-        var standings = await _statisticsService.GetTournamentStandingsAsync(id);
-        ViewBag.Tournament = tournament;
-        ViewBag.Standings = standings;
-        return View();
-    }
-
-    public async Task<IActionResult> Matches(int id)
-    {
-        var matches = await _matchService.GetTournamentMatchesAsync(id);
-        var tournament = await _tournamentService.GetTournamentByIdAsync(id);
-
-        if (tournament == null)
-        {
-            return NotFound();
-        }
-
-        ViewBag.Tournament = tournament;
-        return View(matches);
-    }
-
-    public async Task<IActionResult> Edit(int id, string? returnUrl = null)
-    {
-        var tournament = await _tournamentService.GetTournamentByIdAsync(id);
-        if (tournament == null)
-        {
-            return NotFound();
-        }
-
-        var participants = await _participantService.GetAllParticipantsAsync();
-        ViewBag.Participants = participants;
-        ViewBag.ReturnUrl = ResolveSafeReturnUrl(returnUrl);
-        return View(tournament);
+        return RedirectToAction(nameof(Index));
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(int id, Tournament tournament, string? returnUrl = null)
+    public Task<IActionResult> GeneratePlayoff(int id, CancellationToken cancellationToken = default) =>
+        ExecuteMatchActionAsync(id, () => _matchService.GeneratePlayoffAsync(id, cancellationToken), "Плей-офф успешно сгенерирован!");
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public Task<IActionResult> RegeneratePlayoff(int id, CancellationToken cancellationToken = default) =>
+        ExecuteMatchActionAsync(id, () => _matchService.RegeneratePlayoffAsync(id, cancellationToken), "Плей-офф успешно перегенерирован!");
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public Task<IActionResult> GenerateFinal(int id, CancellationToken cancellationToken = default) =>
+        ExecuteMatchActionAsync(id, () => _matchService.GenerateFinalAsync(id, cancellationToken), "Финальный матч успешно создан!");
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public Task<IActionResult> GenerateRandomGroupResults(int id, CancellationToken cancellationToken = default) =>
+        ExecuteMatchActionAsync(id, () => _matchService.GenerateRandomGroupResultsAsync(id, cancellationToken), "Случайные результаты для групповых матчей успешно сгенерированы!");
+
+    private async Task<IActionResult> ExecuteMatchActionAsync(
+        int id,
+        Func<Task<Result>> action,
+        string successMessage)
     {
-        if (id != tournament.Id)
+        var result = await action();
+        if (result.IsFailure)
+        {
+            TempData["Error"] = result.ToErrorMessage();
+        }
+        else
+        {
+            TempData["Success"] = successMessage;
+        }
+
+        return RedirectToAction(nameof(Matches), new { id });
+    }
+
+    private async Task<IActionResult> CreateViewAsync(
+        CreateTournamentViewModel model,
+        CancellationToken cancellationToken)
+    {
+        model.AvailableParticipants = await _participantService.GetAllParticipantsAsync(cancellationToken);
+        model.Teams = await _teamService.GetAllTeamsWithLeagueAsync(cancellationToken);
+        model.Leagues = await _leagueService.GetAllLeaguesWithCountryAsync(cancellationToken);
+        return View(model);
+    }
+
+    private async Task<IActionResult> EditViewAsync(
+        EditTournamentViewModel model,
+        int id,
+        CancellationToken cancellationToken)
+    {
+        var result = await _tournamentService.GetTournamentByIdAsync(id, cancellationToken);
+        if (result.IsFailure)
         {
             return NotFound();
         }
 
-        var safeReturnUrl = ResolveSafeReturnUrl(returnUrl);
+        var tournament = result.Value;
+        model.HasStarted = tournament.HasStarted;
+        model.PlayoffGenerated = tournament.PlayoffGenerated;
+        model.IsCompleted = tournament.IsCompleted;
 
-        if (ModelState.IsValid)
+        var participantNames = tournament.TournamentParticipants
+            .ToDictionary(tp => tp.ParticipantId, tp => tp.Participant.Name);
+
+        foreach (var participant in model.Participants)
         {
-            var success = await _tournamentService.UpdateTournamentAsync(id, tournament);
-            if (success)
+            if (participantNames.TryGetValue(participant.ParticipantId, out var name))
             {
-                return safeReturnUrl != null ? LocalRedirect(safeReturnUrl) : RedirectToAction(nameof(Index));
-            }
-            else
-            {
-                return NotFound();
+                participant.ParticipantName = name;
             }
         }
 
-        var participants = await _participantService.GetAllParticipantsAsync();
-        ViewBag.Participants = participants;
-        ViewBag.ReturnUrl = safeReturnUrl;
-        return View(tournament);
+        model.Teams = await _teamService.GetAllTeamsWithLeagueAsync(cancellationToken);
+        model.Leagues = await _leagueService.GetAllLeaguesWithCountryAsync(cancellationToken);
+        return View(model);
     }
 
     private string? ResolveSafeReturnUrl(string? returnUrl)
@@ -187,102 +301,4 @@ public class TournamentsController(
 
         return null;
     }
-
-    public async Task<IActionResult> Delete(int id)
-    {
-        try
-        {
-            var tournament = await _tournamentService.GetTournamentByIdAsync(id);
-            if (tournament == null)
-            {
-
-                TempData["Error"] = $"Турнир с ID {id} не найден в базе данных.";
-                return RedirectToAction(nameof(Index));
-            }
-
-            return View(tournament);
-        }
-        catch (Exception ex)
-        {
-
-            TempData["Error"] = $"Ошибка при получении турнира: {ex.Message}";
-            return RedirectToAction(nameof(Index));
-        }
-    }
-
-    [HttpPost, ActionName("Delete")]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> DeleteConfirmed(int id)
-    {
-        try
-        {
-            var success = await _tournamentService.DeleteTournamentAsync(id);
-            if (!success)
-            {
-                TempData["Error"] = $"Не удалось удалить турнир с ID {id}. Возможно, он уже был удален.";
-                return RedirectToAction(nameof(Index));
-            }
-
-            TempData["Success"] = "Турнир успешно удален!";
-            return RedirectToAction(nameof(Index));
-        }
-        catch (Exception ex)
-        {
-            TempData["Error"] = $"Ошибка при удалении турнира: {ex.Message}";
-            return RedirectToAction(nameof(Index));
-        }
-    }
-
-    [HttpPost]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> GeneratePlayoff(int id)
-    {
-        var success = await _tournamentService.GeneratePlayoffAsync(id);
-        if (!success)
-        {
-            TempData["Error"] = "Не удалось сгенерировать плей-офф. Возможно, он уже был создан.";
-        }
-        else
-        {
-            TempData["Success"] = "Плей-офф успешно сгенерирован!";
-        }
-
-        return RedirectToAction(nameof(Matches), new { id });
-    }
-
-    [HttpPost]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> GenerateFinal(int id)
-    {
-        var success = await _matchService.GenerateFinalAsync(id);
-        if (!success)
-        {
-            TempData["Error"] = "Не удалось создать финальный матч. Возможно, он уже был создан.";
-        }
-        else
-        {
-            TempData["Success"] = "Финальный матч успешно создан!";
-        }
-
-        return RedirectToAction(nameof(Matches), new { id });
-    }
-
-    [HttpPost]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> GenerateRandomGroupResults(int id)
-    {
-        var success = await _tournamentService.GenerateRandomGroupResultsAsync(id);
-        if (!success)
-        {
-            TempData["Error"] = "Не удалось сгенерировать случайные результаты. Возможно, все матчи уже завершены.";
-        }
-        else
-        {
-            TempData["Success"] = "Случайные результаты для групповых матчей успешно сгенерированы!";
-        }
-
-        return RedirectToAction(nameof(Matches), new { id });
-    }
-
-
 }

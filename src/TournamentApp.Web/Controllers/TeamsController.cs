@@ -1,140 +1,169 @@
 using System.Globalization;
+using FluentValidation;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using TournamentApp.Application.Interfaces;
-using TournamentApp.Domain.Models;
-using TournamentApp.Domain.Models.Tournaments;
+using TournamentApp.Application.Services;
+using TournamentApp.Domain.Enums;
+using TournamentApp.Web.Extensions;
+using TournamentApp.Web.ViewModels.Teams;
 
 namespace TournamentApp.Web.Controllers;
 
-public class TeamsController(ITeamService teamService) : Controller
+public class TeamsController(
+    ITeamService teamService,
+    ICountryService countryService,
+    ILeagueService leagueService,
+    IValidator<CountryFormViewModel> countryValidator,
+    IValidator<LeagueFormViewModel> leagueValidator,
+    IValidator<TeamFormViewModel> teamValidator) : Controller
 {
     private readonly ITeamService _teamService = teamService;
+    private readonly ICountryService _countryService = countryService;
+    private readonly ILeagueService _leagueService = leagueService;
+    private readonly IValidator<CountryFormViewModel> _countryValidator = countryValidator;
+    private readonly IValidator<LeagueFormViewModel> _leagueValidator = leagueValidator;
+    private readonly IValidator<TeamFormViewModel> _teamValidator = teamValidator;
 
-    public async Task<IActionResult> Index(Tournament.TeamGender gender = Tournament.TeamGender.Men)
+    public async Task<IActionResult> Index(
+        TeamGender gender = TeamGender.Men,
+        CancellationToken cancellationToken = default)
     {
-        var countries = await _teamService.GetCountriesWithLeaguesAndTeamsAsync(gender);
+        gender = NormalizeGender(gender);
+        var countries = await _countryService.GetCountriesWithLeaguesAndTeamsAsync(gender, cancellationToken);
+
         ViewBag.SelectedGender = gender;
         return View(countries);
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> QuickCreate([FromBody] QuickCreateTeamRequest? request)
+    public async Task<IActionResult> QuickCreate(
+        [FromBody] QuickCreateTeamRequest? request,
+        CancellationToken cancellationToken = default)
     {
-        if (request == null || request.LeagueId <= 0)
+        if (request is null)
         {
-            return BadRequest(new { error = "Выберите лигу." });
+            return BadRequest(new { error = "Некорректные данные запроса." });
         }
 
-        var teamName = request.TeamName?.Trim() ?? string.Empty;
-        if (string.IsNullOrEmpty(teamName) || teamName.Length > 100)
+        var result = await _teamService.CreateTeamAsync(
+            new CreateTeamRequest(request.TeamName ?? string.Empty, request.Stars, request.LeagueId),
+            cancellationToken);
+
+        if (result.IsFailure)
         {
-            return BadRequest(new { error = "Введите название команды (до 100 символов)." });
+            return BadRequest(new { error = result.ToErrorMessage() });
         }
 
-        if (!_teamService.IsValidStars(request.Stars))
+        var created = result.Value;
+        return Ok(new
         {
-            return BadRequest(new { error = "Количество звёзд должно быть от 0.5 до 5.0 с шагом 0.5." });
-        }
-
-        try
-        {
-            var created = await _teamService.QuickCreateTeamAsync(request.LeagueId, teamName, request.Stars);
-
-            return Ok(new
-            {
-                id = created.Id,
-                name = created.Name,
-                stars = created.Stars,
-                leagueId = created.LeagueId,
-                leagueName = created.League?.Name ?? string.Empty,
-                countryName = created.League?.Country?.Name ?? string.Empty,
-                gender = (int)(created.League?.Gender ?? Tournament.TeamGender.Men)
-            });
-        }
-        catch (InvalidOperationException ex)
-        {
-            return BadRequest(new { error = ex.Message });
-        }
+            id = created.Id,
+            name = created.Name,
+            stars = created.Stars,
+            leagueId = created.LeagueId,
+            leagueName = created.League?.Name ?? string.Empty,
+            countryName = created.League?.Country?.Name ?? string.Empty,
+            gender = (int)(created.League?.Gender ?? TeamGender.Men)
+        });
     }
 
     #region Country CRUD
 
-    public IActionResult CreateCountry(Tournament.TeamGender gender = Tournament.TeamGender.Men)
-    {
-        ViewBag.SelectedGender = gender;
-        ViewBag.IsEdit = false;
-        return View("CountryForm", new Country());
-    }
+    public IActionResult CreateCountry(TeamGender gender = TeamGender.Men) =>
+        View("CountryForm", new CountryFormViewModel { Gender = NormalizeGender(gender) });
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> CreateCountry(Country country, Tournament.TeamGender gender = Tournament.TeamGender.Men)
+    public async Task<IActionResult> CreateCountry(
+        CountryFormViewModel model,
+        CancellationToken cancellationToken = default)
     {
-        if (ModelState.IsValid)
+        if (!await ModelState.ValidateAsync(_countryValidator, model, cancellationToken))
         {
-            var created = await _teamService.CreateCountryAsync(country);
-            TempData["Success"] = $"Страна «{created.Name}» добавлена.";
-            return RedirectToAction(nameof(Index), new { gender });
+            return View("CountryForm", model);
         }
 
-        ViewBag.SelectedGender = gender;
-        ViewBag.IsEdit = false;
-        return View("CountryForm", country);
+        var result = await _countryService.CreateCountryAsync(model.ToCreateRequest(), cancellationToken);
+        if (result.IsFailure)
+        {
+            ModelState.AddDomainErrors(result.Errors);
+            return View("CountryForm", model);
+        }
+
+        TempData["Success"] = $"Страна «{result.Value.Name}» добавлена.";
+        return RedirectToAction(nameof(Index), new { gender = model.Gender });
     }
 
-    public async Task<IActionResult> EditCountry(int id, Tournament.TeamGender gender = Tournament.TeamGender.Men)
+    public async Task<IActionResult> EditCountry(
+        int id,
+        TeamGender gender = TeamGender.Men,
+        CancellationToken cancellationToken = default)
     {
-        var country = await _teamService.GetCountryByIdAsync(id);
-        if (country == null)
+        var result = await _countryService.GetCountryByIdAsync(id, cancellationToken);
+        if (result.IsFailure)
         {
             return NotFound();
         }
 
-        ViewBag.SelectedGender = gender;
-        ViewBag.IsEdit = true;
-        return View("CountryForm", country);
+        return View("CountryForm", new CountryFormViewModel
+        {
+            Id = result.Value.Id,
+            Name = result.Value.Name,
+            Gender = NormalizeGender(gender)
+        });
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> EditCountry(int id, Country country, Tournament.TeamGender gender = Tournament.TeamGender.Men)
+    public async Task<IActionResult> EditCountry(
+        int id,
+        CountryFormViewModel model,
+        CancellationToken cancellationToken = default)
     {
-        if (id != country.Id)
+        if (model.Id.HasValue && model.Id.Value != id)
         {
-            return NotFound();
+            return BadRequest();
         }
 
-        if (ModelState.IsValid)
-        {
-            var updated = await _teamService.UpdateCountryAsync(id, country);
-            if (updated == null)
-            {
-                return NotFound();
-            }
+        model.Id = id;
 
-            TempData["Success"] = $"Страна «{updated.Name}» обновлена.";
-            return RedirectToAction(nameof(Index), new { gender });
+        if (!await ModelState.ValidateAsync(_countryValidator, model, cancellationToken))
+        {
+            return View("CountryForm", model);
         }
 
-        ViewBag.SelectedGender = gender;
-        ViewBag.IsEdit = true;
-        return View("CountryForm", country);
+        var result = await _countryService.UpdateCountryAsync(model.ToUpdateRequest(id), cancellationToken);
+        if (result.IsFailure)
+        {
+            ModelState.AddDomainErrors(result.Errors);
+            return View("CountryForm", model);
+        }
+
+        TempData["Success"] = $"Страна «{result.Value.Name}» обновлена.";
+        return RedirectToAction(nameof(Index), new { gender = model.Gender });
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> DeleteCountry(int id, Tournament.TeamGender gender = Tournament.TeamGender.Men)
+    public async Task<IActionResult> DeleteCountry(
+        int id,
+        TeamGender gender = TeamGender.Men,
+        CancellationToken cancellationToken = default)
     {
-        var deleted = await _teamService.DeleteCountryAsync(id);
-        if (deleted == null)
+        gender = NormalizeGender(gender);
+
+        var result = await _countryService.DeleteCountryAsync(id, cancellationToken);
+        if (result.IsFailure)
         {
-            TempData["Error"] = "Страна не найдена.";
-            return RedirectToAction(nameof(Index), new { gender });
+            TempData["Error"] = result.ToErrorMessage();
+        }
+        else
+        {
+            TempData["Success"] = $"Страна «{result.Value.Name}» удалена.";
         }
 
-        TempData["Success"] = $"Страна «{deleted.Name}» удалена.";
         return RedirectToAction(nameof(Index), new { gender });
     }
 
@@ -142,252 +171,281 @@ public class TeamsController(ITeamService teamService) : Controller
 
     #region League CRUD
 
-    public async Task<IActionResult> CreateLeague(int? countryId, Tournament.TeamGender gender = Tournament.TeamGender.Men)
-    {
-        await PopulateCountriesAsync(countryId);
-        ViewBag.SelectedGender = gender;
-        ViewBag.IsEdit = false;
-        return View("LeagueForm", new League
+    public Task<IActionResult> CreateLeague(
+        int? countryId,
+        TeamGender gender = TeamGender.Men,
+        CancellationToken cancellationToken = default) =>
+        LeagueFormViewAsync(new LeagueFormViewModel
         {
             CountryId = countryId ?? 0,
-            Gender = gender
-        });
-    }
+            Gender = NormalizeGender(gender)
+        }, cancellationToken);
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> CreateLeague(League league)
+    public async Task<IActionResult> CreateLeague(
+        LeagueFormViewModel model,
+        CancellationToken cancellationToken = default)
     {
-        if (!await _teamService.CountryExistsAsync(league.CountryId))
+        if (!await ModelState.ValidateAsync(_leagueValidator, model, cancellationToken))
         {
-            ModelState.AddModelError(nameof(League.CountryId), "Выберите существующую страну.");
+            return await LeagueFormViewAsync(model, cancellationToken);
         }
 
-        if (ModelState.IsValid)
+        var result = await _leagueService.CreateLeagueAsync(model.ToCreateRequest(), cancellationToken);
+        if (result.IsFailure)
         {
-            var created = await _teamService.CreateLeagueAsync(league);
-            TempData["Success"] = $"Лига «{created.Name}» добавлена.";
-            return RedirectToAction(nameof(Index), new { gender = created.Gender });
+            ModelState.AddDomainErrors(result.Errors);
+            return await LeagueFormViewAsync(model, cancellationToken);
         }
 
-        await PopulateCountriesAsync(league.CountryId);
-        ViewBag.SelectedGender = league.Gender;
-        ViewBag.IsEdit = false;
-        return View("LeagueForm", league);
+        TempData["Success"] = $"Лига «{result.Value.Name}» добавлена.";
+        return RedirectToAction(nameof(Index), new { gender = result.Value.Gender });
     }
 
-    public async Task<IActionResult> EditLeague(int id)
+    public async Task<IActionResult> EditLeague(
+        int id,
+        CancellationToken cancellationToken = default)
     {
-        var league = await _teamService.GetLeagueByIdAsync(id);
-        if (league == null)
+        var result = await _leagueService.GetLeagueByIdAsync(id, cancellationToken);
+        if (result.IsFailure)
         {
             return NotFound();
         }
 
-        await PopulateCountriesAsync(league.CountryId);
-        ViewBag.SelectedGender = league.Gender;
-        ViewBag.IsEdit = true;
-        return View("LeagueForm", league);
+        var league = result.Value;
+        return await LeagueFormViewAsync(new LeagueFormViewModel
+        {
+            Id = league.Id,
+            Name = league.Name,
+            CountryId = league.CountryId,
+            Gender = league.Gender
+        }, cancellationToken);
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> EditLeague(int id, League league)
+    public async Task<IActionResult> EditLeague(
+        int id,
+        LeagueFormViewModel model,
+        CancellationToken cancellationToken = default)
     {
-        if (id != league.Id)
+        if (model.Id.HasValue && model.Id.Value != id)
         {
-            return NotFound();
+            return BadRequest();
         }
 
-        if (!await _teamService.CountryExistsAsync(league.CountryId))
+        model.Id = id;
+
+        if (!await ModelState.ValidateAsync(_leagueValidator, model, cancellationToken))
         {
-            ModelState.AddModelError(nameof(League.CountryId), "Выберите существующую страну.");
+            return await LeagueFormViewAsync(model, cancellationToken);
         }
 
-        if (ModelState.IsValid)
+        var result = await _leagueService.UpdateLeagueAsync(model.ToUpdateRequest(id), cancellationToken);
+        if (result.IsFailure)
         {
-            var updated = await _teamService.UpdateLeagueAsync(id, league);
-            if (updated == null)
-            {
-                return NotFound();
-            }
-
-            TempData["Success"] = $"Лига «{updated.Name}» обновлена.";
-            return RedirectToAction(nameof(Index), new { gender = updated.Gender });
+            ModelState.AddDomainErrors(result.Errors);
+            return await LeagueFormViewAsync(model, cancellationToken);
         }
 
-        await PopulateCountriesAsync(league.CountryId);
-        ViewBag.SelectedGender = league.Gender;
-        ViewBag.IsEdit = true;
-        return View("LeagueForm", league);
+        TempData["Success"] = $"Лига «{result.Value.Name}» обновлена.";
+        return RedirectToAction(nameof(Index), new { gender = result.Value.Gender });
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> DeleteLeague(int id, Tournament.TeamGender gender = Tournament.TeamGender.Men)
+    public async Task<IActionResult> DeleteLeague(
+        int id,
+        TeamGender gender = TeamGender.Men,
+        CancellationToken cancellationToken = default)
     {
-        var deleted = await _teamService.DeleteLeagueAsync(id);
-        if (deleted == null)
+        gender = NormalizeGender(gender);
+
+        var result = await _leagueService.DeleteLeagueAsync(id, cancellationToken);
+        if (result.IsFailure)
         {
-            TempData["Error"] = "Лига не найдена.";
+            TempData["Error"] = result.ToErrorMessage();
             return RedirectToAction(nameof(Index), new { gender });
         }
 
-        TempData["Success"] = $"Лига «{deleted.Name}» удалена.";
-        return RedirectToAction(nameof(Index), new { gender = deleted.Gender });
+        TempData["Success"] = $"Лига «{result.Value.Name}» удалена.";
+        return RedirectToAction(nameof(Index), new { gender = result.Value.Gender });
     }
 
     #endregion
 
     #region Team CRUD
 
-    public async Task<IActionResult> CreateTeam(int? leagueId, Tournament.TeamGender gender = Tournament.TeamGender.Men)
+    public async Task<IActionResult> CreateTeam(
+        int? leagueId,
+        TeamGender gender = TeamGender.Men,
+        CancellationToken cancellationToken = default)
     {
+        gender = NormalizeGender(gender);
+
         if (leagueId.HasValue)
         {
-            var selectedLeague = await _teamService.GetLeagueByIdAsync(leagueId.Value);
-            if (selectedLeague != null)
+            var leagueResult = await _leagueService.GetLeagueByIdAsync(leagueId.Value, cancellationToken);
+            if (leagueResult.IsSuccess)
             {
-                gender = selectedLeague.Gender;
+                gender = leagueResult.Value.Gender;
             }
         }
 
-        var model = new Team
+        return await TeamFormViewAsync(new TeamFormViewModel
         {
             LeagueId = leagueId ?? 0,
-            Stars = 3.0m
-        };
-
-        await PopulateTeamFormViewDataAsync(gender, model.LeagueId, model.Stars, isEdit: false);
-        return View("TeamForm", model);
+            Stars = "3.0",
+            Gender = gender
+        }, cancellationToken);
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> CreateTeam(Team team, Tournament.TeamGender gender = Tournament.TeamGender.Men)
+    public async Task<IActionResult> CreateTeam(
+        TeamFormViewModel model,
+        CancellationToken cancellationToken = default)
     {
-        if (!_teamService.IsValidStars(team.Stars))
+        if (!await ModelState.ValidateAsync(_teamValidator, model, cancellationToken))
         {
-            ModelState.AddModelError(nameof(Team.Stars), "Количество звёзд должно быть от 0.5 до 5.0 с шагом 0.5.");
+            return await TeamFormViewAsync(model, cancellationToken);
         }
 
-        var league = await _teamService.GetLeagueByIdAsync(team.LeagueId);
-        if (league == null)
+        var result = await _teamService.CreateTeamAsync(model.ToCreateRequest(), cancellationToken);
+        if (result.IsFailure)
         {
-            ModelState.AddModelError(nameof(Team.LeagueId), "Выберите существующую лигу.");
+            ModelState.AddDomainErrors(result.Errors);
+            return await TeamFormViewAsync(model, cancellationToken);
         }
 
-        if (ModelState.IsValid && league != null)
-        {
-            var created = await _teamService.CreateTeamAsync(team);
-            TempData["Success"] = $"Команда «{created.Name}» добавлена.";
-            return RedirectToAction(nameof(Index), new { gender = league.Gender });
-        }
-
-        await PopulateTeamFormViewDataAsync(league?.Gender ?? gender, team.LeagueId, team.Stars, isEdit: false);
-        return View("TeamForm", team);
+        TempData["Success"] = $"Команда «{result.Value.Name}» добавлена.";
+        return RedirectToAction(nameof(Index), new { gender = result.Value.League?.Gender ?? model.Gender });
     }
 
-    public async Task<IActionResult> EditTeam(int id)
+    public async Task<IActionResult> EditTeam(
+        int id,
+        CancellationToken cancellationToken = default)
     {
-        var team = await _teamService.GetTeamByIdAsync(id);
-        if (team == null)
+        var result = await _teamService.GetTeamByIdAsync(id, cancellationToken);
+        if (result.IsFailure)
         {
             return NotFound();
         }
 
-        var gender = team.League?.Gender ?? Tournament.TeamGender.Men;
-        await PopulateTeamFormViewDataAsync(gender, team.LeagueId, team.Stars, isEdit: true);
-        return View("TeamForm", team);
+        var team = result.Value;
+        return await TeamFormViewAsync(new TeamFormViewModel
+        {
+            Id = team.Id,
+            Name = team.Name,
+            Stars = team.Stars.ToString("0.0", CultureInfo.InvariantCulture),
+            LeagueId = team.LeagueId,
+            Gender = team.League?.Gender ?? TeamGender.Men
+        }, cancellationToken);
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> EditTeam(int id, Team team, Tournament.TeamGender gender = Tournament.TeamGender.Men)
+    public async Task<IActionResult> EditTeam(
+        int id,
+        TeamFormViewModel model,
+        CancellationToken cancellationToken = default)
     {
-        if (id != team.Id)
+        if (model.Id.HasValue && model.Id.Value != id)
         {
-            return NotFound();
+            return BadRequest();
         }
 
-        if (!_teamService.IsValidStars(team.Stars))
+        model.Id = id;
+
+        if (!await ModelState.ValidateAsync(_teamValidator, model, cancellationToken))
         {
-            ModelState.AddModelError(nameof(Team.Stars), "Количество звёзд должно быть от 0.5 до 5.0 с шагом 0.5.");
+            return await TeamFormViewAsync(model, cancellationToken);
         }
 
-        var league = await _teamService.GetLeagueByIdAsync(team.LeagueId);
-        if (league == null)
+        var result = await _teamService.UpdateTeamAsync(model.ToUpdateRequest(id), cancellationToken);
+        if (result.IsFailure)
         {
-            ModelState.AddModelError(nameof(Team.LeagueId), "Выберите существующую лигу.");
+            ModelState.AddDomainErrors(result.Errors);
+            return await TeamFormViewAsync(model, cancellationToken);
         }
 
-        if (ModelState.IsValid && league != null)
-        {
-            var updated = await _teamService.UpdateTeamAsync(id, team);
-            if (updated == null)
-            {
-                return NotFound();
-            }
-
-            TempData["Success"] = $"Команда «{updated.Name}» обновлена.";
-            return RedirectToAction(nameof(Index), new { gender = league.Gender });
-        }
-
-        await PopulateTeamFormViewDataAsync(league?.Gender ?? gender, team.LeagueId, team.Stars, isEdit: true);
-        return View("TeamForm", team);
+        TempData["Success"] = $"Команда «{result.Value.Name}» обновлена.";
+        return RedirectToAction(nameof(Index), new { gender = result.Value.League?.Gender ?? model.Gender });
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> DeleteTeam(int id, Tournament.TeamGender gender = Tournament.TeamGender.Men)
+    public async Task<IActionResult> DeleteTeam(
+        int id,
+        TeamGender gender = TeamGender.Men,
+        CancellationToken cancellationToken = default)
     {
-        var deleted = await _teamService.DeleteTeamAsync(id);
-        if (deleted == null)
+        gender = NormalizeGender(gender);
+
+        var result = await _teamService.DeleteTeamAsync(id, cancellationToken);
+        if (result.IsFailure)
         {
-            TempData["Error"] = "Команда не найдена.";
+            TempData["Error"] = result.ToErrorMessage();
             return RedirectToAction(nameof(Index), new { gender });
         }
 
-        TempData["Success"] = $"Команда «{deleted.Name}» удалена.";
-        return RedirectToAction(nameof(Index), new { gender = deleted.League?.Gender ?? gender });
+        TempData["Success"] = $"Команда «{result.Value.Name}» удалена.";
+        return RedirectToAction(nameof(Index), new { gender = result.Value.League?.Gender ?? gender });
     }
 
     #endregion
 
-    private async Task PopulateCountriesAsync(int? selectedCountryId)
+    private static TeamGender NormalizeGender(TeamGender gender) =>
+        Enum.IsDefined(gender) ? gender : TeamGender.Men;
+
+    private async Task<IActionResult> LeagueFormViewAsync(
+        LeagueFormViewModel model,
+        CancellationToken cancellationToken)
     {
-        var countries = await _teamService.GetAllCountriesAsync();
-        ViewBag.Countries = new SelectList(countries, nameof(Country.Id), nameof(Country.Name), selectedCountryId);
-    }
-
-    private async Task PopulateTeamFormViewDataAsync(
-        Tournament.TeamGender gender,
-        int? selectedLeagueId,
-        decimal? selectedStars,
-        bool isEdit)
-    {
-        var leagues = await _teamService.GetLeaguesByGenderAsync(gender);
-
-        ViewBag.Leagues = leagues.Select(l => new SelectListItem
-        {
-            Value = l.Id.ToString(),
-            Text = $"{l.Country?.Name} — {l.Name}",
-            Selected = l.Id == selectedLeagueId
-        }).ToList();
-
-        ViewBag.StarOptions = Enumerable.Range(1, 10)
-            .Select(i => i * 0.5m)
-            .Select(s => new SelectListItem
+        var countries = await _countryService.GetAllCountriesAsync(cancellationToken);
+        model.Countries = countries
+            .Select(c => new SelectListItem
             {
-                Value = s.ToString("0.0", CultureInfo.CurrentCulture),
-                Text = $"{s:0.0} ★",
-                Selected = selectedStars == s
+                Value = c.Id.ToString(),
+                Text = c.Name,
+                Selected = c.Id == model.CountryId
             })
             .ToList();
 
-        ViewBag.SelectedGender = gender;
-        ViewBag.IsEdit = isEdit;
+        return View("LeagueForm", model);
     }
 
-    public record QuickCreateTeamRequest(int LeagueId, string TeamName, decimal Stars);
+    private async Task<IActionResult> TeamFormViewAsync(
+        TeamFormViewModel model,
+        CancellationToken cancellationToken)
+    {
+        var leagues = await _leagueService.GetLeaguesByGenderAsync(
+            NormalizeGender(model.Gender),
+            cancellationToken);
+
+        model.Leagues = leagues
+            .Select(l => new SelectListItem
+            {
+                Value = l.Id.ToString(),
+                Text = $"{l.Country?.Name} — {l.Name}",
+                Selected = l.Id == model.LeagueId
+            })
+            .ToList();
+
+        var parsedStars = model.ParsedStars;
+        model.StarOptions = Enumerable.Range(1, 10)
+            .Select(i => i * 0.5m)
+            .Select(s => new SelectListItem
+            {
+                Value = s.ToString("0.0", CultureInfo.InvariantCulture),
+                Text = $"{s:0.0} ★",
+                Selected = parsedStars == s
+            })
+            .ToList();
+
+        return View("TeamForm", model);
+    }
+
+    public sealed record QuickCreateTeamRequest(int LeagueId, string TeamName, decimal Stars);
 }

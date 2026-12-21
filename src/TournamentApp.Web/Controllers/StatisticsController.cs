@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using TournamentApp.Application.Interfaces;
-using TournamentApp.Domain.Models;
+using TournamentApp.Web.ViewModels.Statistics;
 
 namespace TournamentApp.Web.Controllers;
 
@@ -11,42 +11,34 @@ public class StatisticsController(
     private readonly IParticipantService _participantService = participantService;
     private readonly IStatisticsService _statisticsService = statisticsService;
 
-    public async Task<IActionResult> Index()
+    public async Task<IActionResult> Index(
+        CancellationToken cancellationToken = default)
     {
-        var participants = await _participantService.GetAllParticipantsAsync();
-        var participantStats = new List<ParticipantStatistics>();
-
-        foreach (var participant in participants)
+        return View(new StatisticsIndexViewModel
         {
-            var stats = await _statisticsService.GetParticipantStatisticsAsync(participant.Id);
-            participantStats.Add(stats);
-        }
-
-        ViewBag.ParticipantStatistics = participantStats;
-
-        var headToHeadStats = await _statisticsService.GetHeadToHeadStatisticsAsync();
-        ViewBag.HeadToHeadStatistics = headToHeadStats;
-
-        return View();
+            ParticipantStatistics = await _statisticsService.GetAllParticipantsStatisticsAsync(cancellationToken),
+            HeadToHeadStatistics = await _statisticsService.GetHeadToHeadStatisticsAsync(cancellationToken: cancellationToken),
+            Records = await _statisticsService.GetRecordsStatisticsAsync(cancellationToken: cancellationToken)
+        });
     }
 
-    public async Task<IActionResult> Participant(int id)
+    public async Task<IActionResult> Participant(
+        int id,
+        CancellationToken cancellationToken = default)
     {
-        var stats = await _statisticsService.GetParticipantStatisticsAsync(id);
-        var participant = await _participantService.GetParticipantByIdAsync(id);
-
-        if (participant == null)
+        var participantResult = await _participantService.GetParticipantByIdAsync(id, cancellationToken);
+        if (participantResult.IsFailure)
         {
             return NotFound();
         }
 
-        ViewBag.Participant = participant;
-        return View(stats);
-    }
+        var statsResult = await _statisticsService.GetParticipantStatisticsAsync(id, cancellationToken);
+        if (statsResult.IsFailure)
+        {
+            return NotFound();
+        }
 
-    public async Task<IActionResult> HeadToHead()
-    {
-        var headToHeadStats = await _statisticsService.GetHeadToHeadStatisticsAsync();
-        return View(headToHeadStats);
+        ViewBag.Participant = participantResult.Value;
+        return View(statsResult.Value);
     }
 }

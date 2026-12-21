@@ -1,133 +1,123 @@
+using FluentValidation;
 using Microsoft.AspNetCore.Mvc;
 using TournamentApp.Application.Interfaces;
-using TournamentApp.Domain.Models;
+using TournamentApp.Web.Extensions;
+using TournamentApp.Web.ViewModels.Participants;
 
 namespace TournamentApp.Web.Controllers;
 
 public class ParticipantsController(
     IParticipantService participantService,
-    IStatisticsService statisticsService) : Controller
+    IValidator<ParticipantFormViewModel> validator) : Controller
 {
     private readonly IParticipantService _participantService = participantService;
-    private readonly IStatisticsService _statisticsService = statisticsService;
+    private readonly IValidator<ParticipantFormViewModel> _validator = validator;
 
-    public async Task<IActionResult> Index()
+    public async Task<IActionResult> Index(
+        CancellationToken cancellationToken = default)
     {
-        var participants = await _participantService.GetAllParticipantsAsync();
+        var participants = await _participantService.GetAllParticipantsAsync(cancellationToken);
         return View(participants);
     }
 
-    public IActionResult Create()
-    {
-        return View();
-    }
+    public IActionResult Create() => View(new ParticipantFormViewModel());
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(Participant participant)
+    public async Task<IActionResult> Create(
+        ParticipantFormViewModel model,
+        CancellationToken cancellationToken = default)
     {
-        if (ModelState.IsValid)
+        if (!await ModelState.ValidateAsync(_validator, model, cancellationToken))
         {
-            await ValidateUniquenessAsync(participant);
+            return View(model);
         }
 
-        if (ModelState.IsValid)
-        {
-            await _participantService.CreateParticipantAsync(participant);
-            return RedirectToAction(nameof(Index));
-        }
-        return View(participant);
-    }
+        var result = await _participantService.CreateParticipantAsync(
+            model.ToCreateRequest(),
+            cancellationToken);
 
-    public async Task<IActionResult> Edit(int id)
-    {
-        var participant = await _participantService.GetParticipantByIdAsync(id);
-        if (participant == null)
+        if (result.IsFailure)
         {
-            return NotFound();
-        }
-        return View(participant);
-    }
-
-    [HttpPost]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(int id, Participant participant)
-    {
-        if (id != participant.Id)
-        {
-            return NotFound();
-        }
-
-        if (ModelState.IsValid)
-        {
-            await ValidateUniquenessAsync(participant, id);
-        }
-
-        if (ModelState.IsValid)
-        {
-            var success = await _participantService.UpdateParticipantAsync(id, participant);
-            if (success)
-            {
-                return RedirectToAction(nameof(Index));
-            }
-            else
-            {
-                return NotFound();
-            }
-        }
-        return View(participant);
-    }
-
-    public async Task<IActionResult> Delete(int id)
-    {
-        var participant = await _participantService.GetParticipantByIdAsync(id);
-        if (participant == null)
-        {
-            return NotFound();
-        }
-        return View(participant);
-    }
-
-    [HttpPost, ActionName("Delete")]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> DeleteConfirmed(int id)
-    {
-        var success = await _participantService.DeleteParticipantAsync(id);
-        if (!success)
-        {
-            TempData["Error"] = "Невозможно удалить участника с завершенными матчами";
-            return RedirectToAction(nameof(Index));
+            ModelState.AddDomainErrors(result.Errors);
+            return View(model);
         }
 
         return RedirectToAction(nameof(Index));
     }
 
-    public async Task<IActionResult> Statistics(int id)
+    public async Task<IActionResult> Edit(
+        int id,
+        CancellationToken cancellationToken = default)
     {
-        var stats = await _statisticsService.GetParticipantStatisticsAsync(id);
-        var participant = await _participantService.GetParticipantByIdAsync(id);
-
-        if (participant == null)
+        var result = await _participantService.GetParticipantByIdAsync(id, cancellationToken);
+        if (result.IsFailure)
         {
             return NotFound();
         }
 
-        ViewBag.Participant = participant;
-        return View(stats);
+        var participant = result.Value;
+        return View(new ParticipantFormViewModel
+        {
+            Id = participant.Id,
+            Name = participant.Name,
+            Email = participant.Email,
+            Phone = participant.Phone
+        });
     }
 
-    private async Task ValidateUniquenessAsync(Participant participant, int? excludeParticipantId = null)
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Edit(
+        int id,
+        ParticipantFormViewModel model,
+        CancellationToken cancellationToken = default)
     {
-        if (!string.IsNullOrWhiteSpace(participant.Email) &&
-            await _participantService.IsEmailTakenAsync(participant.Email, excludeParticipantId))
+        if (model.Id.HasValue && model.Id.Value != id)
         {
-            ModelState.AddModelError(nameof(Participant.Email), "Участник с таким email уже существует");
+            return BadRequest();
         }
 
-        if (!string.IsNullOrWhiteSpace(participant.Phone) &&
-            await _participantService.IsPhoneTakenAsync(participant.Phone, excludeParticipantId))
+        model.Id = id;
+
+        if (!await ModelState.ValidateAsync(_validator, model, cancellationToken))
         {
-            ModelState.AddModelError(nameof(Participant.Phone), "Участник с таким номером телефона уже существует");
+            return View(model);
         }
+
+        var result = await _participantService.UpdateParticipantAsync(
+            model.ToUpdateRequest(id),
+            cancellationToken);
+
+        if (result.IsFailure)
+        {
+            ModelState.AddDomainErrors(result.Errors);
+            return View(model);
+        }
+
+        return RedirectToAction(nameof(Index));
+    }
+
+    public async Task<IActionResult> Delete(
+        int id,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await _participantService.GetParticipantByIdAsync(id, cancellationToken);
+        return result.IsFailure ? NotFound() : View(result.Value);
+    }
+
+    [HttpPost, ActionName("Delete")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeleteConfirmed(
+        int id,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await _participantService.DeleteParticipantAsync(id, cancellationToken);
+        if (result.IsFailure)
+        {
+            TempData["Error"] = result.ToErrorMessage();
+        }
+
+        return RedirectToAction(nameof(Index));
     }
 }

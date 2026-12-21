@@ -1,50 +1,108 @@
+using FluentValidation;
 using Microsoft.AspNetCore.Mvc;
 using TournamentApp.Application.Interfaces;
+using TournamentApp.Web.Extensions;
+using TournamentApp.Web.ViewModels.Matches;
+using Match = TournamentApp.Domain.Models.Match;
 
 namespace TournamentApp.Web.Controllers;
 
 public class MatchesController(
     IMatchService matchService,
-    ITournamentService tournamentService) : Controller
+    IValidator<EditMatchResultViewModel> validator) : Controller
 {
     private readonly IMatchService _matchService = matchService;
-    private readonly ITournamentService _tournamentService = tournamentService;
+    private readonly IValidator<EditMatchResultViewModel> _validator = validator;
 
-    public async Task<IActionResult> Edit(int id)
+    public async Task<IActionResult> Edit(
+        int id,
+        CancellationToken cancellationToken = default)
     {
-        var match = await _matchService.GetMatchByIdAsync(id);
-        if (match == null)
+        var result = await _matchService.GetMatchByIdAsync(id, cancellationToken);
+        if (result.IsFailure)
         {
             return NotFound();
         }
 
-        var tournament = await _tournamentService.GetTournamentByIdAsync(match.TournamentId);
-        ViewBag.Tournament = tournament;
+        var match = result.Value;
+        var model = new EditMatchResultViewModel
+        {
+            MatchId = match.Id,
+            HomeScore = match.HomeScore,
+            AwayScore = match.AwayScore,
+            IsCompleted = match.IsCompleted
+        };
 
-        ViewBag.Match = match;
-        return View();
+        ApplyDisplayFields(model, match);
+        return View(model);
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(int id, int? homeScore, int? awayScore, string isCompleted)
+    public async Task<IActionResult> Edit(
+        int id,
+        EditMatchResultViewModel model,
+        CancellationToken cancellationToken = default)
     {
-        bool isCompletedBool = !string.IsNullOrEmpty(isCompleted) && isCompleted == "true";
+        if (model.MatchId != 0 && model.MatchId != id)
+        {
+            return BadRequest();
+        }
 
-        var match = await _matchService.GetMatchByIdAsync(id);
-        if (match == null)
+        model.MatchId = id;
+
+        if (!await ModelState.ValidateAsync(_validator, model, cancellationToken))
+        {
+            return await EditViewAsync(model, id, cancellationToken);
+        }
+
+        var result = await _matchService.UpdateMatchResultAsync(model.ToRequest(), cancellationToken);
+        if (result.IsFailure)
+        {
+            ModelState.AddDomainErrors(result.Errors);
+            return await EditViewAsync(model, id, cancellationToken);
+        }
+
+        var tournamentId = model.TournamentId;
+        if (tournamentId <= 0)
+        {
+            var matchResult = await _matchService.GetMatchByIdAsync(id, cancellationToken);
+            if (matchResult.IsSuccess)
+            {
+                tournamentId = matchResult.Value.TournamentId;
+            }
+        }
+
+        return tournamentId > 0
+            ? RedirectToAction("Matches", "Tournaments", new { id = tournamentId })
+            : RedirectToAction("Index", "Tournaments");
+    }
+
+    private async Task<IActionResult> EditViewAsync(
+        EditMatchResultViewModel model,
+        int matchId,
+        CancellationToken cancellationToken)
+    {
+        var result = await _matchService.GetMatchByIdAsync(matchId, cancellationToken);
+        if (result.IsFailure)
         {
             return NotFound();
         }
 
-        var tournamentId = match.TournamentId;
+        ApplyDisplayFields(model, result.Value);
+        return View(model);
+    }
 
-        var success = await _matchService.UpdateMatchResultAsync(id, homeScore, awayScore, isCompletedBool);
-        if (!success)
-        {
-            return NotFound();
-        }
-
-        return RedirectToAction("Matches", "Tournaments", new { id = tournamentId });
+    private static void ApplyDisplayFields(EditMatchResultViewModel model, Match match)
+    {
+        model.TournamentId = match.TournamentId;
+        model.TournamentName = match.Tournament.Name;
+        model.HomeParticipantName = match.HomeParticipant.Name;
+        model.AwayParticipantName = match.AwayParticipant.Name;
+        model.HomeTeamName = match.Tournament.TournamentParticipants
+            .FirstOrDefault(tp => tp.ParticipantId == match.HomeParticipantId)?.TeamName;
+        model.AwayTeamName = match.Tournament.TournamentParticipants
+            .FirstOrDefault(tp => tp.ParticipantId == match.AwayParticipantId)?.TeamName;
+        model.MatchType = match.Type;
     }
 }

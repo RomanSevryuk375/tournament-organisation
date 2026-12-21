@@ -1,6 +1,7 @@
 using TournamentApp.Application.Services;
 using TournamentApp.Domain.Enums;
 using TournamentApp.Domain.Models;
+using TournamentApp.Domain.Models.Tournaments;
 
 namespace TournamentApp.Web.ViewModels.Tournaments;
 
@@ -22,6 +23,32 @@ public sealed class EditTournamentViewModel
     public List<EditableParticipantTeamViewModel> Participants { get; set; } = [];
     public List<Team> Teams { get; set; } = [];
     public List<League> Leagues { get; set; } = [];
+
+    public static EditTournamentViewModel FromTournament(
+        Tournament tournament,
+        string? returnUrl) => new()
+    {
+        Id = tournament.Id,
+        StartDate = tournament.StartDate,
+        Type = tournament.Type,
+        Gender = tournament.Gender,
+        MatchesPerOpponent = tournament.MatchesPerOpponent,
+        PlayoffMatchesPerRound = tournament.PlayoffMatchesPerRound,
+        HasThirdPlaceMatch = tournament.HasThirdPlaceMatch,
+        HasStarted = tournament.HasStarted,
+        PlayoffGenerated = tournament.PlayoffGenerated,
+        IsCompleted = tournament.IsCompleted,
+        ReturnUrl = returnUrl,
+        Participants = tournament.TournamentParticipants
+            .OrderBy(tp => tp.Participant.Name)
+            .Select(tp => new EditableParticipantTeamViewModel
+            {
+                ParticipantId = tp.ParticipantId,
+                ParticipantName = tp.Participant.Name,
+                TeamName = tp.TeamName
+            })
+            .ToList()
+    };
 
     public UpdateTournamentRequest ToUpdateRequest(int id) => new(
         id,
