@@ -9,8 +9,8 @@ public sealed partial class Participant
     public const int MAX_NAME_LENGTH = 50;
     public const int MAX_EMAIL_LENGTH = 100;
     public const int MAX_PHONE_LENGTH = 20;
-    private const string PHONE_REGEX = @"^\+375\s?\(?\d{2}\)?\s?\d{3}-?\d{2}-?\d{2}$";
-    private const string EMAIL_REGEX = @"^[^@\s]+@[^@\s]+\.[^@\s]+$";
+    public const string PHONE_REGEX = @"^\+375\s?\(?\d{2}\)?\s?\d{3}-?\d{2}-?\d{2}$";
+    public const string EMAIL_REGEX = @"^[^@\s]+@[^@\s]+\.[^@\s]+$";
 
     private Participant(
         string name,

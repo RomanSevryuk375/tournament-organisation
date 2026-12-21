@@ -1,22 +1,15 @@
-using Microsoft.EntityFrameworkCore;
-using TournamentApp.Application.Interfaces;
-using TournamentApp.Application.Persistence;
-using TournamentApp.Application.Services;
+using FluentValidation;
+using TournamentApp.Application;
+using TournamentApp.Web.Validators;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllersWithViews();
 
-builder.Services.AddDbContext<TournamentDbContext>(options =>
-    options.UseSqlServer(
-        builder.Configuration.GetConnectionString("DefaultConnection"),
-        sqlOptions => sqlOptions.MigrationsAssembly(typeof(TournamentDbContext).Assembly.FullName)));
+builder.Services.AddTournamentServices();
+builder.Services.AddTournamentDbContext(builder.Configuration);
 
-builder.Services.AddScoped<IMatchService, MatchService>();
-builder.Services.AddScoped<IParticipantService, ParticipantService>();
-builder.Services.AddScoped<IStatisticsService, StatisticsService>();
-builder.Services.AddScoped<ITeamService, TeamService>();
-builder.Services.AddScoped<ITournamentService, TournamentService>();
+builder.Services.AddValidatorsFromAssemblyContaining<CountryFormViewModelValidator>();
 
 var app = builder.Build();
 
