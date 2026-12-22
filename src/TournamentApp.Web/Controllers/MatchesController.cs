@@ -28,13 +28,15 @@ public class MatchesController(
         var model = new EditMatchResultViewModel
         {
             MatchId = match.Id,
-            HomeScore = match.HomeScore,
-            AwayScore = match.AwayScore,
+            HomeScore = match.HomeScore ?? 0,
+            AwayScore = match.AwayScore ?? 0,
             IsCompleted = match.IsCompleted
         };
 
         ApplyDisplayFields(model, match);
-        return View(model);
+        return Request.IsModalRequest()
+            ? PartialView("_EditMatchModal", model)
+            : View(model);
     }
 
     [HttpPost]
@@ -53,14 +55,14 @@ public class MatchesController(
 
         if (!await ModelState.ValidateAsync(_validator, model, cancellationToken))
         {
-            return await EditViewAsync(model, id, cancellationToken);
+            return await EditViewAsync(model, id, cancellationToken, isFailure: true);
         }
 
         var result = await _matchService.UpdateMatchResultAsync(model.ToRequest(), cancellationToken);
         if (result.IsFailure)
         {
             ModelState.AddDomainErrors(result.Errors);
-            return await EditViewAsync(model, id, cancellationToken);
+            return await EditViewAsync(model, id, cancellationToken, isFailure: true);
         }
 
         var tournamentId = model.TournamentId;
@@ -73,6 +75,16 @@ public class MatchesController(
             }
         }
 
+        TempData["Success"] = "Результат матча сохранён.";
+        var targetUrl = tournamentId > 0
+            ? Url.Action("Matches", "Tournaments", new { id = tournamentId })
+            : Url.Action("Index", "Tournaments");
+
+        if (Request.IsModalRequest())
+        {
+            return Ok(new { redirectUrl = targetUrl });
+        }
+
         return tournamentId > 0
             ? RedirectToAction("Matches", "Tournaments", new { id = tournamentId })
             : RedirectToAction("Index", "Tournaments");
@@ -81,7 +93,8 @@ public class MatchesController(
     private async Task<IActionResult> EditViewAsync(
         EditMatchResultViewModel model,
         int matchId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool isFailure = false)
     {
         var result = await _matchService.GetMatchByIdAsync(matchId, cancellationToken);
         if (result.IsFailure)
@@ -90,6 +103,17 @@ public class MatchesController(
         }
 
         ApplyDisplayFields(model, result.Value);
+
+        if (Request.IsModalRequest())
+        {
+            if (isFailure)
+            {
+                Response.StatusCode = StatusCodes.Status422UnprocessableEntity;
+            }
+
+            return PartialView("_EditMatchModal", model);
+        }
+
         return View(model);
     }
 

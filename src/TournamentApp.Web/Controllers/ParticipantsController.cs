@@ -20,7 +20,13 @@ public class ParticipantsController(
         return View(participants);
     }
 
-    public IActionResult Create() => View(new ParticipantFormViewModel());
+    public IActionResult Create()
+    {
+        var model = new ParticipantFormViewModel();
+        return Request.IsModalRequest()
+            ? PartialView("_ParticipantFormModal", model)
+            : View(model);
+    }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
@@ -30,7 +36,7 @@ public class ParticipantsController(
     {
         if (!await ModelState.ValidateAsync(_validator, model, cancellationToken))
         {
-            return View(model);
+            return FormFailureResult(model);
         }
 
         var result = await _participantService.CreateParticipantAsync(
@@ -40,10 +46,11 @@ public class ParticipantsController(
         if (result.IsFailure)
         {
             ModelState.AddDomainErrors(result.Errors);
-            return View(model);
+            return FormFailureResult(model);
         }
 
-        return RedirectToAction(nameof(Index));
+        TempData["Success"] = $"Участник «{result.Value.Name}» добавлен.";
+        return SuccessResult(nameof(Index));
     }
 
     public async Task<IActionResult> Edit(
@@ -57,13 +64,17 @@ public class ParticipantsController(
         }
 
         var participant = result.Value;
-        return View(new ParticipantFormViewModel
+        var model = new ParticipantFormViewModel
         {
             Id = participant.Id,
             Name = participant.Name,
             Email = participant.Email,
             Phone = participant.Phone
-        });
+        };
+
+        return Request.IsModalRequest()
+            ? PartialView("_ParticipantFormModal", model)
+            : View(model);
     }
 
     [HttpPost]
@@ -82,7 +93,7 @@ public class ParticipantsController(
 
         if (!await ModelState.ValidateAsync(_validator, model, cancellationToken))
         {
-            return View(model);
+            return FormFailureResult(model);
         }
 
         var result = await _participantService.UpdateParticipantAsync(
@@ -92,10 +103,11 @@ public class ParticipantsController(
         if (result.IsFailure)
         {
             ModelState.AddDomainErrors(result.Errors);
-            return View(model);
+            return FormFailureResult(model);
         }
 
-        return RedirectToAction(nameof(Index));
+        TempData["Success"] = $"Участник «{result.Value.Name}» обновлён.";
+        return SuccessResult(nameof(Index));
     }
 
     public async Task<IActionResult> Delete(
@@ -103,7 +115,14 @@ public class ParticipantsController(
         CancellationToken cancellationToken = default)
     {
         var result = await _participantService.GetParticipantByIdAsync(id, cancellationToken);
-        return result.IsFailure ? NotFound() : View(result.Value);
+        if (result.IsFailure)
+        {
+            return NotFound();
+        }
+
+        return Request.IsModalRequest()
+            ? PartialView("_DeleteParticipantModal", result.Value)
+            : View(result.Value);
     }
 
     [HttpPost, ActionName("Delete")]
@@ -117,7 +136,27 @@ public class ParticipantsController(
         {
             TempData["Error"] = result.ToErrorMessage();
         }
+        else
+        {
+            TempData["Success"] = $"Участник «{result.Value.Name}» удалён.";
+        }
 
-        return RedirectToAction(nameof(Index));
+        return SuccessResult(nameof(Index));
     }
+
+    private IActionResult FormFailureResult(ParticipantFormViewModel model)
+    {
+        if (Request.IsModalRequest())
+        {
+            Response.StatusCode = StatusCodes.Status422UnprocessableEntity;
+            return PartialView("_ParticipantFormModal", model);
+        }
+
+        return View(model.IsEdit ? nameof(Edit) : nameof(Create), model);
+    }
+
+    private IActionResult SuccessResult(string actionName) =>
+        Request.IsModalRequest()
+            ? Ok(new { redirectUrl = Url.Action(actionName) })
+            : RedirectToAction(actionName);
 }

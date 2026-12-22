@@ -71,8 +71,13 @@ public class TeamsController(
 
     #region Country CRUD
 
-    public IActionResult CreateCountry(TeamGender gender = TeamGender.Men) =>
-        View("CountryForm", new CountryFormViewModel { Gender = NormalizeGender(gender) });
+    public IActionResult CreateCountry(TeamGender gender = TeamGender.Men)
+    {
+        var model = new CountryFormViewModel { Gender = NormalizeGender(gender) };
+        return Request.IsModalRequest()
+            ? PartialView("_CountryFormModal", model)
+            : View("CountryForm", model);
+    }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
@@ -82,18 +87,18 @@ public class TeamsController(
     {
         if (!await ModelState.ValidateAsync(_countryValidator, model, cancellationToken))
         {
-            return View("CountryForm", model);
+            return CountryFormResult(model, isFailure: true);
         }
 
         var result = await _countryService.CreateCountryAsync(model.ToCreateRequest(), cancellationToken);
         if (result.IsFailure)
         {
             ModelState.AddDomainErrors(result.Errors);
-            return View("CountryForm", model);
+            return CountryFormResult(model, isFailure: true);
         }
 
         TempData["Success"] = $"Страна «{result.Value.Name}» добавлена.";
-        return RedirectToAction(nameof(Index), new { gender = model.Gender });
+        return IndexSuccessResult(model.Gender);
     }
 
     public async Task<IActionResult> EditCountry(
@@ -107,12 +112,16 @@ public class TeamsController(
             return NotFound();
         }
 
-        return View("CountryForm", new CountryFormViewModel
+        var model = new CountryFormViewModel
         {
             Id = result.Value.Id,
             Name = result.Value.Name,
             Gender = NormalizeGender(gender)
-        });
+        };
+
+        return Request.IsModalRequest()
+            ? PartialView("_CountryFormModal", model)
+            : View("CountryForm", model);
     }
 
     [HttpPost]
@@ -131,18 +140,18 @@ public class TeamsController(
 
         if (!await ModelState.ValidateAsync(_countryValidator, model, cancellationToken))
         {
-            return View("CountryForm", model);
+            return CountryFormResult(model, isFailure: true);
         }
 
         var result = await _countryService.UpdateCountryAsync(model.ToUpdateRequest(id), cancellationToken);
         if (result.IsFailure)
         {
             ModelState.AddDomainErrors(result.Errors);
-            return View("CountryForm", model);
+            return CountryFormResult(model, isFailure: true);
         }
 
         TempData["Success"] = $"Страна «{result.Value.Name}» обновлена.";
-        return RedirectToAction(nameof(Index), new { gender = model.Gender });
+        return IndexSuccessResult(model.Gender);
     }
 
     [HttpPost]
@@ -189,18 +198,18 @@ public class TeamsController(
     {
         if (!await ModelState.ValidateAsync(_leagueValidator, model, cancellationToken))
         {
-            return await LeagueFormViewAsync(model, cancellationToken);
+            return await LeagueFormViewAsync(model, cancellationToken, isFailure: true);
         }
 
         var result = await _leagueService.CreateLeagueAsync(model.ToCreateRequest(), cancellationToken);
         if (result.IsFailure)
         {
             ModelState.AddDomainErrors(result.Errors);
-            return await LeagueFormViewAsync(model, cancellationToken);
+            return await LeagueFormViewAsync(model, cancellationToken, isFailure: true);
         }
 
         TempData["Success"] = $"Лига «{result.Value.Name}» добавлена.";
-        return RedirectToAction(nameof(Index), new { gender = result.Value.Gender });
+        return IndexSuccessResult(result.Value.Gender);
     }
 
     public async Task<IActionResult> EditLeague(
@@ -239,18 +248,18 @@ public class TeamsController(
 
         if (!await ModelState.ValidateAsync(_leagueValidator, model, cancellationToken))
         {
-            return await LeagueFormViewAsync(model, cancellationToken);
+            return await LeagueFormViewAsync(model, cancellationToken, isFailure: true);
         }
 
         var result = await _leagueService.UpdateLeagueAsync(model.ToUpdateRequest(id), cancellationToken);
         if (result.IsFailure)
         {
             ModelState.AddDomainErrors(result.Errors);
-            return await LeagueFormViewAsync(model, cancellationToken);
+            return await LeagueFormViewAsync(model, cancellationToken, isFailure: true);
         }
 
         TempData["Success"] = $"Лига «{result.Value.Name}» обновлена.";
-        return RedirectToAction(nameof(Index), new { gender = result.Value.Gender });
+        return IndexSuccessResult(result.Value.Gender);
     }
 
     [HttpPost]
@@ -309,18 +318,18 @@ public class TeamsController(
     {
         if (!await ModelState.ValidateAsync(_teamValidator, model, cancellationToken))
         {
-            return await TeamFormViewAsync(model, cancellationToken);
+            return await TeamFormViewAsync(model, cancellationToken, isFailure: true);
         }
 
         var result = await _teamService.CreateTeamAsync(model.ToCreateRequest(), cancellationToken);
         if (result.IsFailure)
         {
             ModelState.AddDomainErrors(result.Errors);
-            return await TeamFormViewAsync(model, cancellationToken);
+            return await TeamFormViewAsync(model, cancellationToken, isFailure: true);
         }
 
         TempData["Success"] = $"Команда «{result.Value.Name}» добавлена.";
-        return RedirectToAction(nameof(Index), new { gender = result.Value.League?.Gender ?? model.Gender });
+        return IndexSuccessResult(result.Value.League?.Gender ?? model.Gender);
     }
 
     public async Task<IActionResult> EditTeam(
@@ -360,18 +369,18 @@ public class TeamsController(
 
         if (!await ModelState.ValidateAsync(_teamValidator, model, cancellationToken))
         {
-            return await TeamFormViewAsync(model, cancellationToken);
+            return await TeamFormViewAsync(model, cancellationToken, isFailure: true);
         }
 
         var result = await _teamService.UpdateTeamAsync(model.ToUpdateRequest(id), cancellationToken);
         if (result.IsFailure)
         {
             ModelState.AddDomainErrors(result.Errors);
-            return await TeamFormViewAsync(model, cancellationToken);
+            return await TeamFormViewAsync(model, cancellationToken, isFailure: true);
         }
 
         TempData["Success"] = $"Команда «{result.Value.Name}» обновлена.";
-        return RedirectToAction(nameof(Index), new { gender = result.Value.League?.Gender ?? model.Gender });
+        return IndexSuccessResult(result.Value.League?.Gender ?? model.Gender);
     }
 
     [HttpPost]
@@ -399,9 +408,30 @@ public class TeamsController(
     private static TeamGender NormalizeGender(TeamGender gender) =>
         Enum.IsDefined(gender) ? gender : TeamGender.Men;
 
+    private IActionResult CountryFormResult(CountryFormViewModel model, bool isFailure = false)
+    {
+        if (Request.IsModalRequest())
+        {
+            if (isFailure)
+            {
+                Response.StatusCode = StatusCodes.Status422UnprocessableEntity;
+            }
+
+            return PartialView("_CountryFormModal", model);
+        }
+
+        return View("CountryForm", model);
+    }
+
+    private IActionResult IndexSuccessResult(TeamGender gender) =>
+        Request.IsModalRequest()
+            ? Ok(new { redirectUrl = Url.Action(nameof(Index), new { gender }) })
+            : RedirectToAction(nameof(Index), new { gender });
+
     private async Task<IActionResult> LeagueFormViewAsync(
         LeagueFormViewModel model,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool isFailure = false)
     {
         var countries = await _countryService.GetAllCountriesAsync(cancellationToken);
         model.Countries = countries
@@ -413,12 +443,23 @@ public class TeamsController(
             })
             .ToList();
 
+        if (Request.IsModalRequest())
+        {
+            if (isFailure)
+            {
+                Response.StatusCode = StatusCodes.Status422UnprocessableEntity;
+            }
+
+            return PartialView("_LeagueFormModal", model);
+        }
+
         return View("LeagueForm", model);
     }
 
     private async Task<IActionResult> TeamFormViewAsync(
         TeamFormViewModel model,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool isFailure = false)
     {
         var leagues = await _leagueService.GetLeaguesByGenderAsync(
             NormalizeGender(model.Gender),
@@ -443,6 +484,16 @@ public class TeamsController(
                 Selected = parsedStars == s
             })
             .ToList();
+
+        if (Request.IsModalRequest())
+        {
+            if (isFailure)
+            {
+                Response.StatusCode = StatusCodes.Status422UnprocessableEntity;
+            }
+
+            return PartialView("_TeamFormModal", model);
+        }
 
         return View("TeamForm", model);
     }

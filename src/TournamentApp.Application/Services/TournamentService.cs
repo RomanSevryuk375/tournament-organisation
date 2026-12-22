@@ -25,10 +25,13 @@ public sealed class TournamentService(TournamentDbContext context) : ITournament
 
         if (filter is not null)
         {
-            if (filter.ParticipantCount is > 0)
+            if (filter.ParticipantCounts is { Count: > 0 })
             {
-                var count = filter.ParticipantCount.Value;
-                query = query.Where(t => t.TournamentParticipants.Count == count);
+                var counts = filter.ParticipantCounts.Where(c => c > 0).Distinct().ToList();
+                if (counts.Count > 0)
+                {
+                    query = query.Where(t => counts.Contains(t.TournamentParticipants.Count));
+                }
             }
 
             if (filter.Type.HasValue)
@@ -216,7 +219,7 @@ public sealed class TournamentService(TournamentDbContext context) : ITournament
 }
 
 public sealed record TournamentFilterRequest(
-    int? ParticipantCount = null,
+    IReadOnlyCollection<int>? ParticipantCounts = null,
     IReadOnlyCollection<int>? ParticipantIds = null,
     TournamentType? Type = null,
     TeamGender? Gender = null);

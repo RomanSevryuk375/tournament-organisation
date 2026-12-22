@@ -28,15 +28,22 @@ public class TournamentsController(
     private readonly IValidator<EditTournamentViewModel> _editValidator = editValidator;
 
     public async Task<IActionResult> Index(
+        List<int>? participantCounts,
         int? participantCount,
         List<int>? participantIds,
         TournamentType? type,
         TeamGender? gender,
         CancellationToken cancellationToken = default)
     {
+        var counts = (participantCounts ?? []).AsEnumerable();
+        if (participantCount is > 0)
+        {
+            counts = counts.Append(participantCount.Value);
+        }
+
         var model = new TournamentIndexViewModel
         {
-            SelectedParticipantCount = participantCount > 0 ? participantCount : null,
+            SelectedParticipantCounts = counts.Where(c => c > 0).Distinct().OrderBy(c => c).ToList(),
             SelectedParticipantIds = participantIds?.Where(id => id > 0).Distinct().ToList() ?? [],
             SelectedType = type.HasValue && Enum.IsDefined(type.Value) ? type : null,
             SelectedGender = gender.HasValue && Enum.IsDefined(gender.Value) ? gender : null
@@ -61,18 +68,20 @@ public class TournamentsController(
     {
         if (!await ModelState.ValidateAsync(_createValidator, model, cancellationToken))
         {
-            return await CreateViewAsync(model, cancellationToken);
+            return await CreateViewAsync(model, cancellationToken, isFailure: true);
         }
 
         var result = await _tournamentService.CreateTournamentAsync(model.ToCreateRequest(), cancellationToken);
         if (result.IsFailure)
         {
             ModelState.AddDomainErrors(result.Errors);
-            return await CreateViewAsync(model, cancellationToken);
+            return await CreateViewAsync(model, cancellationToken, isFailure: true);
         }
 
         TempData["Success"] = "Турнир успешно создан!";
-        return RedirectToAction(nameof(Index));
+        return Request.IsModalRequest()
+            ? Ok(new { redirectUrl = Url.Action(nameof(Index)) })
+            : RedirectToAction(nameof(Index));
     }
 
     public async Task<IActionResult> Standings(
@@ -133,7 +142,9 @@ public class TournamentsController(
         model.Teams = await _teamService.GetAllTeamsWithLeagueAsync(cancellationToken);
         model.Leagues = await _leagueService.GetAllLeaguesWithCountryAsync(cancellationToken);
 
-        return View(model);
+        return Request.IsModalRequest()
+            ? PartialView("_EditTournamentModal", model)
+            : View(model);
     }
 
     [HttpPost]
@@ -153,17 +164,23 @@ public class TournamentsController(
 
         if (!await ModelState.ValidateAsync(_editValidator, model, cancellationToken))
         {
-            return await EditViewAsync(model, id, cancellationToken);
+            return await EditViewAsync(model, id, cancellationToken, isFailure: true);
         }
 
         var result = await _tournamentService.UpdateTournamentAsync(model.ToUpdateRequest(id), cancellationToken);
         if (result.IsFailure)
         {
             ModelState.AddDomainErrors(result.Errors);
-            return await EditViewAsync(model, id, cancellationToken);
+            return await EditViewAsync(model, id, cancellationToken, isFailure: true);
         }
 
         TempData["Success"] = "Настройки турнира обновлены.";
+        var targetUrl = model.ReturnUrl ?? Url.Action(nameof(Index));
+        if (Request.IsModalRequest())
+        {
+            return Ok(new { redirectUrl = targetUrl });
+        }
+
         return model.ReturnUrl is not null
             ? LocalRedirect(model.ReturnUrl)
             : RedirectToAction(nameof(Index));
@@ -176,11 +193,18 @@ public class TournamentsController(
         var result = await _tournamentService.GetTournamentByIdAsync(id, cancellationToken);
         if (result.IsFailure)
         {
+            if (Request.IsModalRequest())
+            {
+                return NotFound();
+            }
+
             TempData["Error"] = result.ToErrorMessage();
             return RedirectToAction(nameof(Index));
         }
 
-        return View(result.Value);
+        return Request.IsModalRequest()
+            ? PartialView("_DeleteTournamentModal", result.Value)
+            : View(result.Value);
     }
 
     [HttpPost, ActionName("Delete")]
@@ -199,7 +223,9 @@ public class TournamentsController(
             TempData["Success"] = "Турнир успешно удален!";
         }
 
-        return RedirectToAction(nameof(Index));
+        return Request.IsModalRequest()
+            ? Ok(new { redirectUrl = Url.Action(nameof(Index)) })
+            : RedirectToAction(nameof(Index));
     }
 
     [HttpPost]
@@ -242,18 +268,31 @@ public class TournamentsController(
 
     private async Task<IActionResult> CreateViewAsync(
         CreateTournamentViewModel model,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool isFailure = false)
     {
         model.AvailableParticipants = await _participantService.GetAllParticipantsAsync(cancellationToken);
         model.Teams = await _teamService.GetAllTeamsWithLeagueAsync(cancellationToken);
         model.Leagues = await _leagueService.GetAllLeaguesWithCountryAsync(cancellationToken);
+
+        if (Request.IsModalRequest())
+        {
+            if (isFailure)
+            {
+                Response.StatusCode = StatusCodes.Status422UnprocessableEntity;
+            }
+
+            return PartialView("_CreateTournamentModal", model);
+        }
+
         return View(model);
     }
 
     private async Task<IActionResult> EditViewAsync(
         EditTournamentViewModel model,
         int id,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool isFailure = false)
     {
         var result = await _tournamentService.GetTournamentByIdAsync(id, cancellationToken);
         if (result.IsFailure)
@@ -279,6 +318,17 @@ public class TournamentsController(
 
         model.Teams = await _teamService.GetAllTeamsWithLeagueAsync(cancellationToken);
         model.Leagues = await _leagueService.GetAllLeaguesWithCountryAsync(cancellationToken);
+
+        if (Request.IsModalRequest())
+        {
+            if (isFailure)
+            {
+                Response.StatusCode = StatusCodes.Status422UnprocessableEntity;
+            }
+
+            return PartialView("_EditTournamentModal", model);
+        }
+
         return View(model);
     }
 
