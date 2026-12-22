@@ -1,4 +1,4 @@
-﻿using TournamentApp.Domain.Common;
+using TournamentApp.Domain.Common;
 using Match = TournamentApp.Domain.Models.Match;
 using MatchType = TournamentApp.Domain.Enums.MatchType;
 
@@ -53,6 +53,12 @@ public sealed partial class Tournament
         Winner = null;
 
         return Result.Success();
+    }
+
+    public void ResetFinalStage()
+    {
+        _matches.RemoveAll(m => m.Type is MatchType.Final or MatchType.ThirdPlace);
+        ClearWinner();
     }
 
     public Result RegeneratePlayoff(IEnumerable<Match> playoffMatches)

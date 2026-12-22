@@ -6,7 +6,6 @@ using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using TournamentApp.Application.Persistence;
 
-
 #nullable disable
 
 namespace TournamentApp.Migrations
@@ -23,7 +22,7 @@ namespace TournamentApp.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
-            modelBuilder.Entity("TournamentApp.Models.Country", b =>
+            modelBuilder.Entity("TournamentApp.Domain.Models.Country", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -41,7 +40,7 @@ namespace TournamentApp.Migrations
                     b.ToTable("Countries");
                 });
 
-            modelBuilder.Entity("TournamentApp.Models.League", b =>
+            modelBuilder.Entity("TournamentApp.Domain.Models.League", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -67,7 +66,7 @@ namespace TournamentApp.Migrations
                     b.ToTable("Leagues");
                 });
 
-            modelBuilder.Entity("TournamentApp.Models.Match", b =>
+            modelBuilder.Entity("TournamentApp.Domain.Models.Match", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -100,7 +99,9 @@ namespace TournamentApp.Migrations
                         .HasColumnType("int");
 
                     b.Property<int>("Type")
-                        .HasColumnType("int");
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
 
                     b.HasKey("Id");
 
@@ -113,7 +114,7 @@ namespace TournamentApp.Migrations
                     b.ToTable("Matches");
                 });
 
-            modelBuilder.Entity("TournamentApp.Models.Participant", b =>
+            modelBuilder.Entity("TournamentApp.Domain.Models.Participant", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -150,7 +151,7 @@ namespace TournamentApp.Migrations
                     b.ToTable("Participants");
                 });
 
-            modelBuilder.Entity("TournamentApp.Models.Team", b =>
+            modelBuilder.Entity("TournamentApp.Domain.Models.Team", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -177,7 +178,7 @@ namespace TournamentApp.Migrations
                     b.ToTable("Teams");
                 });
 
-            modelBuilder.Entity("TournamentApp.Models.Tournament", b =>
+            modelBuilder.Entity("TournamentApp.Domain.Models.Tournaments.Tournament", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -188,27 +189,32 @@ namespace TournamentApp.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
-                    b.Property<string>("Description")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<DateTime?>("EndDate")
-                        .HasColumnType("datetime2");
-
                     b.Property<int>("Gender")
                         .HasColumnType("int");
+
+                    b.Property<bool>("HasThirdPlaceMatch")
+                        .HasColumnType("bit");
 
                     b.Property<bool>("IsCompleted")
                         .HasColumnType("bit");
 
                     b.Property<int>("MatchesPerOpponent")
-                        .HasColumnType("int");
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
 
                     b.Property<string>("Name")
+                        .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
                     b.Property<bool>("PlayoffGenerated")
                         .HasColumnType("bit");
+
+                    b.Property<int>("PlayoffMatchesPerRound")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
 
                     b.Property<DateTime>("StartDate")
                         .HasColumnType("datetime2");
@@ -226,7 +232,7 @@ namespace TournamentApp.Migrations
                     b.ToTable("Tournaments");
                 });
 
-            modelBuilder.Entity("TournamentApp.Models.TournamentParticipant", b =>
+            modelBuilder.Entity("TournamentApp.Domain.Models.Tournaments.TournamentParticipant", b =>
                 {
                     b.Property<int>("TournamentId")
                         .HasColumnType("int");
@@ -238,8 +244,8 @@ namespace TournamentApp.Migrations
                         .HasColumnType("datetime2");
 
                     b.Property<string>("TeamName")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.HasKey("TournamentId", "ParticipantId");
 
@@ -248,9 +254,9 @@ namespace TournamentApp.Migrations
                     b.ToTable("TournamentParticipants");
                 });
 
-            modelBuilder.Entity("TournamentApp.Models.League", b =>
+            modelBuilder.Entity("TournamentApp.Domain.Models.League", b =>
                 {
-                    b.HasOne("TournamentApp.Models.Country", "Country")
+                    b.HasOne("TournamentApp.Domain.Models.Country", "Country")
                         .WithMany("Leagues")
                         .HasForeignKey("CountryId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -259,21 +265,21 @@ namespace TournamentApp.Migrations
                     b.Navigation("Country");
                 });
 
-            modelBuilder.Entity("TournamentApp.Models.Match", b =>
+            modelBuilder.Entity("TournamentApp.Domain.Models.Match", b =>
                 {
-                    b.HasOne("TournamentApp.Models.Participant", "AwayParticipant")
+                    b.HasOne("TournamentApp.Domain.Models.Participant", "AwayParticipant")
                         .WithMany("AwayMatches")
                         .HasForeignKey("AwayParticipantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("TournamentApp.Models.Participant", "HomeParticipant")
+                    b.HasOne("TournamentApp.Domain.Models.Participant", "HomeParticipant")
                         .WithMany("HomeMatches")
                         .HasForeignKey("HomeParticipantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("TournamentApp.Models.Tournament", "Tournament")
+                    b.HasOne("TournamentApp.Domain.Models.Tournaments.Tournament", "Tournament")
                         .WithMany("Matches")
                         .HasForeignKey("TournamentId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -286,9 +292,9 @@ namespace TournamentApp.Migrations
                     b.Navigation("Tournament");
                 });
 
-            modelBuilder.Entity("TournamentApp.Models.Team", b =>
+            modelBuilder.Entity("TournamentApp.Domain.Models.Team", b =>
                 {
-                    b.HasOne("TournamentApp.Models.League", "League")
+                    b.HasOne("TournamentApp.Domain.Models.League", "League")
                         .WithMany("Teams")
                         .HasForeignKey("LeagueId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -297,9 +303,9 @@ namespace TournamentApp.Migrations
                     b.Navigation("League");
                 });
 
-            modelBuilder.Entity("TournamentApp.Models.Tournament", b =>
+            modelBuilder.Entity("TournamentApp.Domain.Models.Tournaments.Tournament", b =>
                 {
-                    b.HasOne("TournamentApp.Models.Participant", "Winner")
+                    b.HasOne("TournamentApp.Domain.Models.Participant", "Winner")
                         .WithMany()
                         .HasForeignKey("WinnerId")
                         .OnDelete(DeleteBehavior.SetNull);
@@ -307,15 +313,15 @@ namespace TournamentApp.Migrations
                     b.Navigation("Winner");
                 });
 
-            modelBuilder.Entity("TournamentApp.Models.TournamentParticipant", b =>
+            modelBuilder.Entity("TournamentApp.Domain.Models.Tournaments.TournamentParticipant", b =>
                 {
-                    b.HasOne("TournamentApp.Models.Participant", "Participant")
+                    b.HasOne("TournamentApp.Domain.Models.Participant", "Participant")
                         .WithMany("TournamentParticipants")
                         .HasForeignKey("ParticipantId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("TournamentApp.Models.Tournament", "Tournament")
+                    b.HasOne("TournamentApp.Domain.Models.Tournaments.Tournament", "Tournament")
                         .WithMany("TournamentParticipants")
                         .HasForeignKey("TournamentId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -326,17 +332,17 @@ namespace TournamentApp.Migrations
                     b.Navigation("Tournament");
                 });
 
-            modelBuilder.Entity("TournamentApp.Models.Country", b =>
+            modelBuilder.Entity("TournamentApp.Domain.Models.Country", b =>
                 {
                     b.Navigation("Leagues");
                 });
 
-            modelBuilder.Entity("TournamentApp.Models.League", b =>
+            modelBuilder.Entity("TournamentApp.Domain.Models.League", b =>
                 {
                     b.Navigation("Teams");
                 });
 
-            modelBuilder.Entity("TournamentApp.Models.Participant", b =>
+            modelBuilder.Entity("TournamentApp.Domain.Models.Participant", b =>
                 {
                     b.Navigation("AwayMatches");
 
@@ -345,7 +351,7 @@ namespace TournamentApp.Migrations
                     b.Navigation("TournamentParticipants");
                 });
 
-            modelBuilder.Entity("TournamentApp.Models.Tournament", b =>
+            modelBuilder.Entity("TournamentApp.Domain.Models.Tournaments.Tournament", b =>
                 {
                     b.Navigation("Matches");
 

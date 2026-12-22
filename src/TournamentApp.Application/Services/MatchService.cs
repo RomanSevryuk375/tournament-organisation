@@ -66,7 +66,11 @@ public sealed class MatchService(TournamentDbContext context) : IMatchService
         if (!request.IsCompleted)
         {
             existing.ResetResult();
-            if (IsDecidingMatch(existing) && tournament.IsCompleted)
+            if (existing.Type is MatchType.Playoff)
+            {
+                tournament.ResetFinalStage();
+            }
+            else if (IsDecidingMatch(existing) && (tournament.IsCompleted || tournament.WinnerId.HasValue))
             {
                 tournament.ClearWinner();
             }
@@ -92,7 +96,7 @@ public sealed class MatchService(TournamentDbContext context) : IMatchService
 
         if (existing.Type is MatchType.Playoff)
         {
-            var finalResult = TryGenerateFinal(tournament);
+            var finalResult = SyncFinalStage(tournament);
             if (finalResult.IsFailure)
             {
                 return finalResult;
@@ -245,8 +249,41 @@ public sealed class MatchService(TournamentDbContext context) : IMatchService
         return request.HomeScore.HasValue && request.AwayScore.HasValue;
     }
 
-    private static Result TryGenerateFinal(Tournament tournament)
+    private static Result SyncFinalStage(Tournament tournament)
     {
+        var existingFinal = tournament.Matches.FirstOrDefault(m => m.Type is MatchType.Final);
+        var existingThirdPlace = tournament.Matches.FirstOrDefault(m => m.Type is MatchType.ThirdPlace);
+        var hasFinalStage = existingFinal is not null || existingThirdPlace is not null;
+
+        var outcome = PlayoffGenerator.ResolveSemifinalOutcome(tournament);
+        if (outcome.IsFailure)
+        {
+            if (hasFinalStage)
+            {
+                tournament.ResetFinalStage();
+            }
+
+            return Result.Success();
+        }
+
+        if (hasFinalStage)
+        {
+            var finalMatches = existingFinal is not null &&
+                MatchesPair(existingFinal, outcome.Value.Finalist1Id, outcome.Value.Finalist2Id);
+
+            var thirdPlaceMatches = tournament.HasThirdPlaceMatch
+                ? existingThirdPlace is not null &&
+                  MatchesPair(existingThirdPlace, outcome.Value.Loser1Id, outcome.Value.Loser2Id)
+                : existingThirdPlace is null;
+
+            if (finalMatches && thirdPlaceMatches)
+            {
+                return Result.Success();
+            }
+
+            tournament.ResetFinalStage();
+        }
+
         var finalStage = PlayoffGenerator.GenerateFinalStage(tournament);
         if (finalStage.IsSuccess)
         {
@@ -263,6 +300,16 @@ public sealed class MatchService(TournamentDbContext context) : IMatchService
         return Result.Success();
     }
 
+    private static bool MatchesPair(Match match, int participantA, int participantB)
+    {
+        var minExisting = Math.Min(match.HomeParticipantId, match.AwayParticipantId);
+        var maxExisting = Math.Max(match.HomeParticipantId, match.AwayParticipantId);
+        var minExpected = Math.Min(participantA, participantB);
+        var maxExpected = Math.Max(participantA, participantB);
+
+        return minExisting == minExpected && maxExisting == maxExpected;
+    }
+
     private static Result TryDetermineWinner(Tournament tournament)
     {
         var winner = PlayoffGenerator.DetermineWinner(tournament);
@@ -273,6 +320,10 @@ public sealed class MatchService(TournamentDbContext context) : IMatchService
             {
                 return setWinnerResult;
             }
+        }
+        else if (tournament.IsCompleted || tournament.WinnerId.HasValue)
+        {
+            tournament.ClearWinner();
         }
 
         return Result.Success();

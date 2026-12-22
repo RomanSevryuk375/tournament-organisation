@@ -20,5 +20,4 @@ public sealed class TournamentDbContext(DbContextOptions<TournamentDbContext> op
         base.OnModelCreating(modelBuilder);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(TournamentDbContext).Assembly);
     }
-    //UPDATE Tournaments SET Name = FORMAT(StartDate, 'dd.MM.yyyy') WHERE Name IS NULL не забыть перед миграцией 
 }

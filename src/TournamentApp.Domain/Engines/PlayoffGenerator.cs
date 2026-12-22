@@ -65,27 +65,21 @@ public static class PlayoffGenerator
         return Result<IReadOnlyList<Match>>.Success(matches.AsReadOnly());
     }
 
-    public static Result<IReadOnlyList<Match>> GenerateFinalStage(Tournament tournament)
+    public static Result<SemifinalOutcome> ResolveSemifinalOutcome(Tournament tournament)
     {
-        if (tournament.Matches.Any(m => m.Type is MatchType.Final))
-        {
-            return Result<IReadOnlyList<Match>>.Failure(nameof(Tournament.Matches),
-                "Финал уже сгенерирован.");
-        }
-
         var playoffMatches = tournament.Matches
             .Where(m => m.Type is MatchType.Playoff)
             .ToList();
 
         if (playoffMatches.Count == 0)
         {
-            return Result<IReadOnlyList<Match>>.Failure(nameof(Tournament.Matches),
+            return Result<SemifinalOutcome>.Failure(nameof(Tournament.Matches),
                 "Матчи полуфинала не найдены.");
         }
 
         if (playoffMatches.Any(m => !m.IsCompleted || !m.HomeScore.HasValue || !m.AwayScore.HasValue))
         {
-            return Result<IReadOnlyList<Match>>.Failure(nameof(Tournament.Matches),
+            return Result<SemifinalOutcome>.Failure(nameof(Tournament.Matches),
                 "Не все матчи полуфинала завершены.");
         }
 
@@ -97,7 +91,7 @@ public static class PlayoffGenerator
 
         if (series.Count != 2)
         {
-            return Result<IReadOnlyList<Match>>.Failure(nameof(Tournament.Matches),
+            return Result<SemifinalOutcome>.Failure(nameof(Tournament.Matches),
                 "Некорректное количество полуфинальных пар.");
         }
 
@@ -130,7 +124,7 @@ public static class PlayoffGenerator
 
             if (goalsA == goalsB)
             {
-                return Result<IReadOnlyList<Match>>.Failure(nameof(Tournament.Matches),
+                return Result<SemifinalOutcome>.Failure(nameof(Tournament.Matches),
                     "Ничья по итогам серии полуфинала. Для выхода в финал необходимо определить победителя.");
             }
 
@@ -146,9 +140,28 @@ public static class PlayoffGenerator
             }
         }
 
+        return Result<SemifinalOutcome>.Success(
+            new SemifinalOutcome(winners[0], winners[1], losers[0], losers[1]));
+    }
+
+    public static Result<IReadOnlyList<Match>> GenerateFinalStage(Tournament tournament)
+    {
+        if (tournament.Matches.Any(m => m.Type is MatchType.Final))
+        {
+            return Result<IReadOnlyList<Match>>.Failure(nameof(Tournament.Matches),
+                "Финал уже сгенерирован.");
+        }
+
+        var outcomeResult = ResolveSemifinalOutcome(tournament);
+        if (outcomeResult.IsFailure)
+        {
+            return Result<IReadOnlyList<Match>>.Failure(outcomeResult.Errors);
+        }
+
+        var outcome = outcomeResult.Value;
         var resultMatches = new List<Match>(2);
 
-        var finalMatch = Match.Create(tournament.Id, winners[0], winners[1], MatchType.Final);
+        var finalMatch = Match.Create(tournament.Id, outcome.Finalist1Id, outcome.Finalist2Id, MatchType.Final);
         if (finalMatch.IsFailure)
         {
             return Result<IReadOnlyList<Match>>.Failure(finalMatch.Errors);
@@ -157,7 +170,7 @@ public static class PlayoffGenerator
 
         if (tournament.HasThirdPlaceMatch)
         {
-            var thirdPlaceMatch = Match.Create(tournament.Id, losers[0], losers[1], MatchType.ThirdPlace);
+            var thirdPlaceMatch = Match.Create(tournament.Id, outcome.Loser1Id, outcome.Loser2Id, MatchType.ThirdPlace);
             if (thirdPlaceMatch.IsFailure)
             {
                 return Result<IReadOnlyList<Match>>.Failure(thirdPlaceMatch.Errors);
@@ -197,3 +210,9 @@ public static class PlayoffGenerator
         return Result<int>.Success(winnerId.Value);
     }
 }
+
+public sealed record SemifinalOutcome(
+    int Finalist1Id,
+    int Finalist2Id,
+    int Loser1Id,
+    int Loser2Id);

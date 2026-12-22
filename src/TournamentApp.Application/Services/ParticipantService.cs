@@ -158,7 +158,7 @@ public sealed class ParticipantService(TournamentDbContext context) : IParticipa
             .AsNoTracking()
             .AnyAsync(p =>
                 p.Email != null &&
-                p.Email.Equals(normalized, StringComparison.CurrentCultureIgnoreCase) &&
+                p.Email.ToLower() == normalized &&
                 (!excludeParticipantId.HasValue || p.Id != excludeParticipantId.Value),
                 cancellationToken);
     }
