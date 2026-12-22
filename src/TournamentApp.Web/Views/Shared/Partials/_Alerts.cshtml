@@ -1,0 +1,25 @@
+@if (TempData["Success"] is string successMessage && !string.IsNullOrWhiteSpace(successMessage))
+{
+    <div class="alert alert--success" role="status" data-alert>
+        <div class="alert__content">
+            <img src="~/icons/check-circle.svg" alt="" class="ui-icon ui-icon--green" width="16" height="16" />
+            <span>@successMessage</span>
+        </div>
+        <button type="button" class="close-btn" data-alert-close aria-label="Закрыть уведомление">
+            <img src="~/icons/close.svg" alt="" class="ui-icon" width="16" height="16" />
+        </button>
+    </div>
+}
+
+@if (TempData["Error"] is string errorMessage && !string.IsNullOrWhiteSpace(errorMessage))
+{
+    <div class="alert alert--error" role="alert" data-alert>
+        <div class="alert__content">
+            <img src="~/icons/question.svg" alt="" class="ui-icon ui-icon--red" width="16" height="16" />
+            <span>@errorMessage</span>
+        </div>
+        <button type="button" class="close-btn" data-alert-close aria-label="Закрыть уведомление">
+            <img src="~/icons/close.svg" alt="" class="ui-icon" width="16" height="16" />
+        </button>
+    </div>
+}

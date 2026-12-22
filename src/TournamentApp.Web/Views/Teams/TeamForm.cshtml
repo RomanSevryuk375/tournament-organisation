@@ -1,0 +1,10 @@
+@model TeamFormViewModel
+@{
+    ViewData["Title"] = Model.IsEdit ? "Редактировать команду" : "Добавить команду";
+}
+
+<div class="standalone-modal-page">
+    <div class="standalone-modal-card">
+        <partial name="_TeamFormModal" model="Model" />
+    </div>
+</div>

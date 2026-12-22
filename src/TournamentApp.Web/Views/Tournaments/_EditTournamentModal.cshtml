@@ -1,0 +1,204 @@
+@model EditTournamentViewModel
+@{
+    var hasStartDateError = ViewData.ModelState.TryGetValue(nameof(Model.StartDate), out var s1) && s1.Errors.Count > 0;
+}
+
+<form asp-controller="Tournaments"
+      asp-action="Edit"
+      asp-route-id="@Model.Id"
+      method="post"
+      id="editTournamentForm"
+      class="modal-shell">
+    @Html.AntiForgeryToken()
+    <input type="hidden" asp-for="Id" />
+    <input type="hidden" asp-for="ReturnUrl" />
+
+    <div class="modal-shell__header">
+        <div class="modal-shell__title-wrap">
+            <h1 class="modal-shell__title" id="appModalTitle">Редактировать турнир</h1>
+            @if (Model.IsCompleted)
+            {
+                <p class="modal-shell__subtitle">Турнир завершён — изменение параметров недоступно.</p>
+            }
+        </div>
+        <button type="button" class="close-btn" data-modal-close aria-label="Закрыть">
+            <img src="~/icons/close.svg" alt="" class="ui-icon" width="16" height="16" />
+        </button>
+    </div>
+
+    <div class="modal-shell__body">
+        <div asp-validation-summary="ModelOnly" class="validation-summary-errors"></div>
+
+        <div class="field">
+            <label asp-for="StartDate" class="field__label">
+                <span>Дата начала</span>
+                <span class="field__required" aria-hidden="true">*</span>
+            </label>
+            <input asp-for="StartDate"
+                   type="date"
+                   max="@DateTime.Today.ToString("yyyy-MM-dd")"
+                   class="field__input @(hasStartDateError ? "field__input--error" : "")"
+                   disabled="@Model.IsCompleted" />
+            <span class="field__hint">Название турнира обновляется из даты начала</span>
+            <span asp-validation-for="StartDate" class="field__error"></span>
+        </div>
+
+        <div class="form-row">
+            <div class="field">
+                <label asp-for="Type" class="field__label">
+                    <span>Тип турнира</span>
+                    <span class="field__required" aria-hidden="true">*</span>
+                </label>
+                <select asp-for="Type"
+                        asp-items="Html.GetEnumSelectList<TournamentType>()"
+                        class="field__select"
+                        disabled="@Model.IsCompleted"></select>
+                <span asp-validation-for="Type" class="field__error"></span>
+            </div>
+
+            <div class="field">
+                <label asp-for="Gender" class="field__label">
+                    <span>Тип команды</span>
+                    <span class="field__required" aria-hidden="true">*</span>
+                </label>
+                <select asp-for="Gender"
+                        asp-items="Html.GetEnumSelectList<TeamGender>()"
+                        class="field__select"
+                        disabled="@Model.IsCompleted"></select>
+                <span asp-validation-for="Gender" class="field__error"></span>
+            </div>
+        </div>
+
+        <div class="form-row">
+            <div class="field">
+                <label asp-for="MatchesPerOpponent" class="field__label">Встреч с каждым соперником</label>
+                <select asp-for="MatchesPerOpponent"
+                        class="field__select"
+                        disabled="@(Model.HasStarted || Model.IsCompleted)">
+                    @for (var i = Tournament.MIN_MATCHES_COUNT; i <= Tournament.MAX_MATCHES_COUNT; i++)
+                    {
+                        <option value="@i">@i @(i == 1 ? "встреча" : i < 5 ? "встречи" : "встреч")</option>
+                    }
+                </select>
+                @if (Model.HasStarted || Model.IsCompleted)
+                {
+                    <input type="hidden" asp-for="MatchesPerOpponent" />
+                    <span class="field__hint">Нельзя менять после создания расписания</span>
+                }
+                <span asp-validation-for="MatchesPerOpponent" class="field__error"></span>
+            </div>
+
+            <div class="field">
+                <label asp-for="PlayoffMatchesPerRound" class="field__label">Матчей в плей-офф</label>
+                <select asp-for="PlayoffMatchesPerRound"
+                        class="field__select"
+                        disabled="@(Model.PlayoffGenerated || Model.IsCompleted)">
+                    @for (var i = Tournament.MIN_MATCHES_COUNT; i <= Tournament.MAX_MATCHES_COUNT; i++)
+                    {
+                        <option value="@i">@i @(i == 1 ? "матч" : i < 5 ? "матча" : "матчей")</option>
+                    }
+                </select>
+                @if (Model.PlayoffGenerated || Model.IsCompleted)
+                {
+                    <input type="hidden" asp-for="PlayoffMatchesPerRound" />
+                    <span class="field__hint">Нельзя менять после генерации плей-офф</span>
+                }
+                else
+                {
+                    <span class="field__hint">Кроме финала</span>
+                }
+                <span asp-validation-for="PlayoffMatchesPerRound" class="field__error"></span>
+            </div>
+        </div>
+
+        <label class="check-item" for="EditHasThirdPlaceMatch">
+            <input asp-for="HasThirdPlaceMatch"
+                   type="checkbox"
+                   id="EditHasThirdPlaceMatch"
+                   disabled="@(Model.PlayoffGenerated || Model.IsCompleted)" />
+            <span>Матч за 3-е место</span>
+        </label>
+        @if (Model.PlayoffGenerated || Model.IsCompleted)
+        {
+            <input type="hidden" asp-for="HasThirdPlaceMatch" />
+        }
+
+        <div class="field">
+            <div class="field__label">Участники и их команды</div>
+            <div class="ui-table-wrap" tabindex="0" role="region" aria-label="Команды участников">
+                <table class="ui-table">
+                    <thead>
+                        <tr>
+                            <th>Участник</th>
+                            <th>Команда</th>
+                            <th class="text-right" style="width: 82px;"></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (var i = 0; i < Model.Participants.Count; i++)
+                        {
+                            var p = Model.Participants[i];
+                            <tr>
+                                <td class="fw-medium">
+                                    <input type="hidden" name="Participants[@i].ParticipantId" value="@p.ParticipantId" />
+                                    <input type="hidden" name="Participants[@i].ParticipantName" value="@p.ParticipantName" />
+                                    @p.ParticipantName
+                                </td>
+                                <td>
+                                    <input type="hidden"
+                                           class="team-name-input"
+                                           name="Participants[@i].TeamName"
+                                           id="team_@p.ParticipantId"
+                                           value="@p.TeamName" />
+                                    <span class="team-cell__text @(string.IsNullOrWhiteSpace(p.TeamName) ? "team-cell__text--empty" : "")"
+                                          id="team_label_@p.ParticipantId">
+                                        @(string.IsNullOrWhiteSpace(p.TeamName) ? "Без команды" : p.TeamName)
+                                    </span>
+                                </td>
+                                <td class="text-right">
+                                    @if (!Model.IsCompleted)
+                                    {
+                                        <span class="table-actions">
+                                            <button type="button"
+                                                    class="table-btn team-clear-trigger @(string.IsNullOrWhiteSpace(p.TeamName) ? "d-none" : "")"
+                                                    id="clear_team_@p.ParticipantId"
+                                                    data-participant-id="@p.ParticipantId"
+                                                    aria-label="Сбросить команду для @p.ParticipantName">
+                                                <img src="~/icons/close.svg" alt="" class="ui-icon ui-icon--muted" width="16" height="16" />
+                                            </button>
+                                            <button type="button"
+                                                    class="table-btn team-picker-trigger"
+                                                    id="pick_team_@p.ParticipantId"
+                                                    data-participant-id="@p.ParticipantId"
+                                                    data-participant-name="@p.ParticipantName"
+                                                    aria-label="Изменить команду для @p.ParticipantName">
+                                                <img src="~/icons/team.svg" alt="" class="ui-icon" width="16" height="16" />
+                                            </button>
+                                        </span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <span class="field__hint">Состав участников после создания не меняется, но команды можно редактировать или очистить.</span>
+        </div>
+    </div>
+
+    <div class="modal-shell__footer">
+        <a href="@(Model.ReturnUrl ?? Url.Action("Index", "Tournaments"))" class="btn btn--secondary" data-modal-close>Отмена</a>
+        @if (!Model.IsCompleted)
+        {
+            <button type="submit" class="btn btn--primary">
+                <img src="~/icons/check-circle.svg" alt="" class="ui-icon" width="16" height="16" />
+                <span>Сохранить изменения</span>
+            </button>
+        }
+    </div>
+
+    @if (!Model.IsCompleted)
+    {
+        <partial name="Partials/_TeamPickerModal" model="new TeamPickerViewModel(Model.Teams, Model.Leagues)" />
+    }
+</form>

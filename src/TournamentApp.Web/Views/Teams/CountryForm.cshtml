@@ -1,0 +1,10 @@
+@model CountryFormViewModel
+@{
+    ViewData["Title"] = Model.IsEdit ? "Редактировать страну" : "Добавить страну";
+}
+
+<div class="standalone-modal-page">
+    <div class="standalone-modal-card">
+        <partial name="_CountryFormModal" model="Model" />
+    </div>
+</div>

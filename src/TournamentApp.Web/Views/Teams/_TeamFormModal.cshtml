@@ -1,0 +1,81 @@
+@model TeamFormViewModel
+@{
+    var isEdit = Model.IsEdit;
+    var actionName = isEdit ? "EditTeam" : "CreateTeam";
+    var title = isEdit ? "Редактировать команду" : "Добавить команду";
+    var hasNameError = ViewData.ModelState.TryGetValue(nameof(Model.Name), out var s1) && s1.Errors.Count > 0;
+    var hasLeagueError = ViewData.ModelState.TryGetValue(nameof(Model.LeagueId), out var s2) && s2.Errors.Count > 0;
+    var hasStarsError = ViewData.ModelState.TryGetValue(nameof(Model.Stars), out var s3) && s3.Errors.Count > 0;
+}
+
+<form asp-controller="Teams"
+      asp-action="@actionName"
+      asp-route-id="@(isEdit ? Model.Id : null)"
+      method="post"
+      class="modal-shell">
+    @Html.AntiForgeryToken()
+    @if (isEdit)
+    {
+        <input type="hidden" asp-for="Id" />
+    }
+    <input type="hidden" asp-for="Gender" />
+
+    <div class="modal-shell__header">
+        <div class="modal-shell__title-wrap">
+            <h1 class="modal-shell__title" id="appModalTitle">@title</h1>
+        </div>
+        <button type="button" class="close-btn" data-modal-close aria-label="Закрыть">
+            <img src="~/icons/close.svg" alt="" class="ui-icon" width="16" height="16" />
+        </button>
+    </div>
+
+    <div class="modal-shell__body">
+        <div asp-validation-summary="ModelOnly" class="validation-summary-errors"></div>
+
+        <div class="field">
+            <label asp-for="LeagueId" class="field__label">
+                <span>Лига</span>
+                <span class="field__required" aria-hidden="true">*</span>
+            </label>
+            <select asp-for="LeagueId"
+                    asp-items="Model.Leagues"
+                    class="field__select @(hasLeagueError ? "field__select--error" : "")">
+                <option value="0">— Выберите лигу —</option>
+            </select>
+            <span asp-validation-for="LeagueId" class="field__error"></span>
+        </div>
+
+        <div class="field">
+            <label asp-for="Name" class="field__label">
+                <span>Название команды</span>
+                <span class="field__required" aria-hidden="true">*</span>
+            </label>
+            <input asp-for="Name"
+                   class="field__input @(hasNameError ? "field__input--error" : "")"
+                   placeholder="Например, Реал Мадрид"
+                   maxlength="100"
+                   autofocus />
+            <span asp-validation-for="Name" class="field__error"></span>
+        </div>
+
+        <div class="field">
+            <label asp-for="Stars" class="field__label">
+                <span>Рейтинг (звёзды)</span>
+                <span class="field__required" aria-hidden="true">*</span>
+            </label>
+            <select asp-for="Stars"
+                    asp-items="Model.StarOptions"
+                    class="field__select @(hasStarsError ? "field__select--error" : "")"></select>
+            <span class="field__hint">От 0.5 до 5.0 с шагом 0.5</span>
+            <span asp-validation-for="Stars" class="field__error"></span>
+        </div>
+    </div>
+
+    <div class="modal-shell__footer">
+        <a asp-action="Index" asp-route-gender="@Model.Gender" class="btn btn--secondary" data-modal-close>Отмена</a>
+        <button type="submit" class="btn btn--primary">
+            <img src="~/icons/check-circle.svg" alt="" class="ui-icon" width="16" height="16" />
+            <span>@(isEdit ? "Сохранить" : "Добавить")</span>
+        </button>
+    </div>
+</form>

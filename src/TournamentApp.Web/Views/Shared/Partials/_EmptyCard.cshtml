@@ -1,0 +1,30 @@
+@model EmptyCardViewModel
+
+<div class="empty-card @(Model.Compact ? "empty-card--compact" : "")">
+    <div class="empty-card__icon">
+        <img src="~/icons/@Model.Icon" alt="" class="ui-icon ui-icon--lg ui-icon--muted" width="24" height="24" />
+    </div>
+    <h2 class="empty-card__title">@Model.Title</h2>
+    @if (!string.IsNullOrWhiteSpace(Model.Description))
+    {
+        <p class="empty-card__desc">@Model.Description</p>
+    }
+    @if (!string.IsNullOrWhiteSpace(Model.ActionText) && !string.IsNullOrWhiteSpace(Model.ActionUrl))
+    {
+        if (Model.IsModalAction)
+        {
+            <button type="button"
+                    class="btn btn--@Model.ActionVariant"
+                    data-modal-url="@Model.ActionUrl">
+                <img src="~/icons/plus.svg" alt="" class="ui-icon" width="16" height="16" />
+                <span>@Model.ActionText</span>
+            </button>
+        }
+        else
+        {
+            <a href="@Model.ActionUrl" class="btn btn--@Model.ActionVariant">
+                <span>@Model.ActionText</span>
+            </a>
+        }
+    }
+</div>

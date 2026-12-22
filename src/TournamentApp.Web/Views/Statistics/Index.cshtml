@@ -1,0 +1,424 @@
+@model StatisticsIndexViewModel
+@{
+    ViewData["Title"] = "Статистика";
+}
+
+<section class="page-title">
+    <div class="page-title__text">
+        <h1 class="page-title__heading">Статистика</h1>
+        <p class="page-title__subtitle">Общая статистика участников, личные встречи и рекорды топ-10</p>
+    </div>
+</section>
+
+<div class="stack-lg" data-tabs>
+    <div>
+        <div class="tabbar" role="tablist" aria-label="Разделы статистики">
+            <button type="button"
+                    class="tabbar__item is-active"
+                    role="tab"
+                    id="tab-btn-participants"
+                    aria-controls="tab-participants"
+                    aria-selected="true"
+                    data-tab-target="tab-participants">
+                <img src="~/icons/participant.svg" alt="" class="ui-icon" width="16" height="16" />
+                <span>Участники</span>
+            </button>
+            <button type="button"
+                    class="tabbar__item"
+                    role="tab"
+                    id="tab-btn-h2h"
+                    aria-controls="tab-h2h"
+                    aria-selected="false"
+                    data-tab-target="tab-h2h">
+                <img src="~/icons/tournament.svg" alt="" class="ui-icon" width="16" height="16" />
+                <span>Личные встречи</span>
+            </button>
+            <button type="button"
+                    class="tabbar__item"
+                    role="tab"
+                    id="tab-btn-records"
+                    aria-controls="tab-records"
+                    aria-selected="false"
+                    data-tab-target="tab-records">
+                <img src="~/icons/trophy.svg" alt="" class="ui-icon" width="16" height="16" />
+                <span>Рекорды</span>
+            </button>
+        </div>
+    </div>
+
+    <section id="tab-participants" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-participants">
+        @if (Model.ParticipantStatistics.Count == 0)
+        {
+            <partial name="Partials/_EmptyCard" model='new EmptyCardViewModel(
+                "statistic.svg",
+                "Статистика пока пуста",
+                "Сыграйте хотя бы один матч, чтобы здесь появилась сводка по участникам.")' />
+        }
+        else
+        {
+            <div class="cards-grid">
+                @foreach (var stats in Model.ParticipantStatistics)
+                {
+                    <article class="group-card">
+                        <div class="group-card__header">
+                            <h2 class="group-card__title">
+                                <img src="~/icons/participant.svg" alt="" class="ui-icon ui-icon--muted" width="16" height="16" />
+                                <span>@stats.ParticipantName</span>
+                            </h2>
+                            @if (stats.TournamentsWon > 0)
+                            {
+                                <partial name="Partials/_BadgeLabel" model='new BadgeViewModel($"{stats.TournamentsWon} поб.", "orange-fill", "trophy.svg")' />
+                            }
+                        </div>
+
+                        <div class="stat-grid stat-grid--2">
+                            <div class="stat-cell">
+                                <div class="stat-cell__value">@stats.TotalTournaments</div>
+                                <div class="stat-cell__label">Турниров</div>
+                            </div>
+                            <div class="stat-cell">
+                                <div class="stat-cell__value">@stats.TotalMatches</div>
+                                <div class="stat-cell__label">Матчей</div>
+                            </div>
+                        </div>
+
+                        <div class="stat-grid">
+                            <div class="stat-cell">
+                                <div class="stat-cell__value stat-cell__value--green">@stats.TotalWins</div>
+                                <div class="stat-cell__label">Побед</div>
+                            </div>
+                            <div class="stat-cell">
+                                <div class="stat-cell__value stat-cell__value--orange">@stats.TotalDraws</div>
+                                <div class="stat-cell__label">Ничьих</div>
+                            </div>
+                            <div class="stat-cell">
+                                <div class="stat-cell__value stat-cell__value--red">@stats.TotalLosses</div>
+                                <div class="stat-cell__label">Поражений</div>
+                            </div>
+                        </div>
+
+                        <div class="stat-grid">
+                            <div class="stat-cell">
+                                <div class="stat-cell__value stat-cell__value--blue">@stats.TotalGoalsScored</div>
+                                <div class="stat-cell__label">Забито</div>
+                            </div>
+                            <div class="stat-cell">
+                                <div class="stat-cell__value">@stats.TotalGoalsConceded</div>
+                                <div class="stat-cell__label">Пропущено</div>
+                            </div>
+                            <div class="stat-cell">
+                                <div class="stat-cell__value @(stats.GoalDifference > 0 ? "stat-cell__value--green" : stats.GoalDifference < 0 ? "stat-cell__value--red" : "")">
+                                    @(stats.GoalDifference > 0 ? "+" : "")@stats.GoalDifference
+                                </div>
+                                <div class="stat-cell__label">Разница</div>
+                            </div>
+                        </div>
+
+                        <div class="stack-sm">
+                            <div class="progress">
+                                <div class="progress__bar" style="width: @(stats.WinPercentage.ToString("F1", System.Globalization.CultureInfo.InvariantCulture))%"></div>
+                            </div>
+                            <div class="tournament-card__footer">
+                                <span class="text-small text-muted">Побед: <strong>@stats.WinPercentage.ToString("F1")%</strong></span>
+                                <a asp-action="Participant" asp-route-id="@stats.ParticipantId" class="btn btn--secondary btn--sm">
+                                    <span>Подробнее</span>
+                                    <img src="~/icons/arrow-right.svg" alt="" class="ui-icon ui-icon--xs" width="12" height="12" />
+                                </a>
+                            </div>
+                        </div>
+                    </article>
+                }
+            </div>
+        }
+    </section>
+
+    <section id="tab-h2h" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-h2h" hidden>
+        @if (Model.HeadToHeadStatistics.Count == 0)
+        {
+            <partial name="Partials/_EmptyCard" model='new EmptyCardViewModel(
+                "tournament.svg",
+                "Нет данных о личных встречах",
+                "Завершите несколько матчей между участниками, чтобы увидеть историю противостояний.")' />
+        }
+        else
+        {
+            <div class="cards-grid">
+                @foreach (var h2h in Model.HeadToHeadStatistics)
+                {
+                    <article class="group-card">
+                        <div class="group-card__header">
+                            <h2 class="group-card__title">@h2h.Participant1Name vs @h2h.Participant2Name</h2>
+                            <span class="badge badge--blue-stroke">@h2h.TotalMatches игр</span>
+                        </div>
+
+                        <div class="stat-grid">
+                            <div class="stat-cell">
+                                <div class="stat-cell__value stat-cell__value--green">@h2h.Participant1Wins</div>
+                                <div class="stat-cell__label">@h2h.Participant1Name</div>
+                            </div>
+                            <div class="stat-cell">
+                                <div class="stat-cell__value stat-cell__value--orange">@h2h.Draws</div>
+                                <div class="stat-cell__label">Ничьих</div>
+                            </div>
+                            <div class="stat-cell">
+                                <div class="stat-cell__value stat-cell__value--green">@h2h.Participant2Wins</div>
+                                <div class="stat-cell__label">@h2h.Participant2Name</div>
+                            </div>
+                        </div>
+
+                        <div class="stat-grid stat-grid--2">
+                            <div class="stat-cell">
+                                <div class="stat-cell__value stat-cell__value--blue">@h2h.Participant1Goals</div>
+                                <div class="stat-cell__label">Голов @h2h.Participant1Name</div>
+                            </div>
+                            <div class="stat-cell">
+                                <div class="stat-cell__value stat-cell__value--blue">@h2h.Participant2Goals</div>
+                                <div class="stat-cell__label">Голов @h2h.Participant2Name</div>
+                            </div>
+                        </div>
+
+                        @if (h2h.HighestScoringMatches.Count > 0)
+                        {
+                            <div class="h2h-matches">
+                                <div class="text-small text-muted">Самые результативные матчи:</div>
+                                @foreach (var match in h2h.HighestScoringMatches)
+                                {
+                                    <div class="h2h-match-row">
+                                        <span>@match.HomeParticipantName — @match.AwayParticipantName · <span class="text-muted">@match.TournamentName</span></span>
+                                        <span class="h2h-match-row__score">@match.HomeScore:@match.AwayScore</span>
+                                    </div>
+                                }
+                            </div>
+                        }
+                    </article>
+                }
+            </div>
+        }
+    </section>
+
+    <section id="tab-records" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-records" hidden>
+        <div class="records-grid">
+            <article class="group-card">
+                <h2 class="group-card__title">Топ-10 самых результативных матчей</h2>
+                @if (Model.Records.TopHighestScoringMatches.Count == 0)
+                {
+                    <p class="text-small text-muted">Пока нет завершённых результативных матчей.</p>
+                }
+                else
+                {
+                    <div class="ui-table-wrap" tabindex="0">
+                        <table class="ui-table">
+                            <thead>
+                                <tr>
+                                    <th class="text-center" style="width: 44px;">#</th>
+                                    <th>Матч</th>
+                                    <th class="text-center">Счёт</th>
+                                    <th class="text-center">Голов</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @for (var i = 0; i < Model.Records.TopHighestScoringMatches.Count; i++)
+                                {
+                                    var m = Model.Records.TopHighestScoringMatches[i];
+                                    <tr>
+                                        <td class="text-center"><span class="rank-pill @(i < 3 ? $"rank-pill--{i + 1}" : "")">@(i + 1)</span></td>
+                                        <td>
+                                            <div class="fw-medium">@m.HomeParticipantName — @m.AwayParticipantName</div>
+                                            <div class="text-small text-muted">@m.TournamentName</div>
+                                        </td>
+                                        <td class="text-center fw-semibold">@m.HomeScore:@m.AwayScore</td>
+                                        <td class="text-center fw-semibold text-green">@m.TotalGoals</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </article>
+
+            <article class="group-card">
+                <h2 class="group-card__title">Топ-10 самых крупных побед</h2>
+                @if (Model.Records.TopBiggestWins.Count == 0)
+                {
+                    <p class="text-small text-muted">Пока нет матчей с разницей в счёте.</p>
+                }
+                else
+                {
+                    <div class="ui-table-wrap" tabindex="0">
+                        <table class="ui-table">
+                            <thead>
+                                <tr>
+                                    <th class="text-center" style="width: 44px;">#</th>
+                                    <th>Матч</th>
+                                    <th class="text-center">Счёт</th>
+                                    <th class="text-center">Разница</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @for (var i = 0; i < Model.Records.TopBiggestWins.Count; i++)
+                                {
+                                    var m = Model.Records.TopBiggestWins[i];
+                                    <tr>
+                                        <td class="text-center"><span class="rank-pill @(i < 3 ? $"rank-pill--{i + 1}" : "")">@(i + 1)</span></td>
+                                        <td>
+                                            <div class="fw-medium">@m.HomeParticipantName — @m.AwayParticipantName</div>
+                                            <div class="text-small text-muted">@m.TournamentName</div>
+                                        </td>
+                                        <td class="text-center fw-semibold">@m.HomeScore:@m.AwayScore</td>
+                                        <td class="text-center fw-semibold text-green">+@m.GoalMargin</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </article>
+
+            <article class="group-card">
+                <h2 class="group-card__title">Топ-10 забитых мячей в одном матче</h2>
+                @if (Model.Records.TopGoalsScoredInMatch.Count == 0)
+                {
+                    <p class="text-small text-muted">Данных пока нет.</p>
+                }
+                else
+                {
+                    <div class="ui-table-wrap" tabindex="0">
+                        <table class="ui-table">
+                            <thead>
+                                <tr>
+                                    <th class="text-center" style="width: 44px;">#</th>
+                                    <th>Участник</th>
+                                    <th>Соперник</th>
+                                    <th class="text-center">Забито</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @for (var i = 0; i < Model.Records.TopGoalsScoredInMatch.Count; i++)
+                                {
+                                    var e = Model.Records.TopGoalsScoredInMatch[i];
+                                    <tr>
+                                        <td class="text-center"><span class="rank-pill @(i < 3 ? $"rank-pill--{i + 1}" : "")">@(i + 1)</span></td>
+                                        <td class="fw-medium">@e.ParticipantName</td>
+                                        <td>
+                                            <div>@e.OpponentName (@e.GoalsScored:@e.GoalsConceded)</div>
+                                            <div class="text-small text-muted">@e.TournamentName</div>
+                                        </td>
+                                        <td class="text-center fw-semibold text-green">@e.GoalsScored</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </article>
+
+            <article class="group-card">
+                <h2 class="group-card__title">Топ-10 пропущенных мячей в одном матче</h2>
+                @if (Model.Records.TopGoalsConcededInMatch.Count == 0)
+                {
+                    <p class="text-small text-muted">Данных пока нет.</p>
+                }
+                else
+                {
+                    <div class="ui-table-wrap" tabindex="0">
+                        <table class="ui-table">
+                            <thead>
+                                <tr>
+                                    <th class="text-center" style="width: 44px;">#</th>
+                                    <th>Участник</th>
+                                    <th>Соперник</th>
+                                    <th class="text-center">Пропущено</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @for (var i = 0; i < Model.Records.TopGoalsConcededInMatch.Count; i++)
+                                {
+                                    var e = Model.Records.TopGoalsConcededInMatch[i];
+                                    <tr>
+                                        <td class="text-center"><span class="rank-pill @(i < 3 ? $"rank-pill--{i + 1}" : "")">@(i + 1)</span></td>
+                                        <td class="fw-medium">@e.ParticipantName</td>
+                                        <td>
+                                            <div>@e.OpponentName (@e.GoalsScored:@e.GoalsConceded)</div>
+                                            <div class="text-small text-muted">@e.TournamentName</div>
+                                        </td>
+                                        <td class="text-center fw-semibold text-red">@e.GoalsConceded</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </article>
+
+            <article class="group-card">
+                <h2 class="group-card__title">Топ-10 бомбардиров за всё время</h2>
+                @if (Model.Records.TopScorersOverall.Count == 0)
+                {
+                    <p class="text-small text-muted">Данных пока нет.</p>
+                }
+                else
+                {
+                    <div class="ui-table-wrap" tabindex="0">
+                        <table class="ui-table">
+                            <thead>
+                                <tr>
+                                    <th class="text-center" style="width: 44px;">#</th>
+                                    <th>Участник</th>
+                                    <th class="text-center">Матчей</th>
+                                    <th class="text-center">Голов</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @for (var i = 0; i < Model.Records.TopScorersOverall.Count; i++)
+                                {
+                                    var p = Model.Records.TopScorersOverall[i];
+                                    <tr>
+                                        <td class="text-center"><span class="rank-pill @(i < 3 ? $"rank-pill--{i + 1}" : "")">@(i + 1)</span></td>
+                                        <td class="fw-medium">@p.ParticipantName</td>
+                                        <td class="text-center text-muted">@p.TotalMatches</td>
+                                        <td class="text-center fw-semibold text-green">@p.TotalGoalsScored</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </article>
+
+            <article class="group-card">
+                <h2 class="group-card__title">Топ-10 по пропущенным мячам за всё время</h2>
+                @if (Model.Records.TopConcededOverall.Count == 0)
+                {
+                    <p class="text-small text-muted">Данных пока нет.</p>
+                }
+                else
+                {
+                    <div class="ui-table-wrap" tabindex="0">
+                        <table class="ui-table">
+                            <thead>
+                                <tr>
+                                    <th class="text-center" style="width: 44px;">#</th>
+                                    <th>Участник</th>
+                                    <th class="text-center">Матчей</th>
+                                    <th class="text-center">Пропущено</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @for (var i = 0; i < Model.Records.TopConcededOverall.Count; i++)
+                                {
+                                    var p = Model.Records.TopConcededOverall[i];
+                                    <tr>
+                                        <td class="text-center"><span class="rank-pill @(i < 3 ? $"rank-pill--{i + 1}" : "")">@(i + 1)</span></td>
+                                        <td class="fw-medium">@p.ParticipantName</td>
+                                        <td class="text-center text-muted">@p.TotalMatches</td>
+                                        <td class="text-center fw-semibold text-red">@p.TotalGoalsConceded</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </article>
+        </div>
+    </section>
+</div>

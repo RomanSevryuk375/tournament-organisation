@@ -1,0 +1,84 @@
+@model ParticipantStatistics
+@{
+    var participant = ViewBag.Participant as Participant;
+    var displayName = participant?.Name ?? Model.ParticipantName;
+    ViewData["Title"] = $"Статистика — {displayName}";
+    var avgScored = Model.TotalMatches > 0 ? (double)Model.TotalGoalsScored / Model.TotalMatches : 0;
+    var avgConceded = Model.TotalMatches > 0 ? (double)Model.TotalGoalsConceded / Model.TotalMatches : 0;
+}
+
+<section class="page-title">
+    <a asp-action="Index" class="btn btn--secondary page-title__back">
+        <img src="~/icons/arrow-left.svg" alt="" class="ui-icon" width="16" height="16" />
+        <span>Назад</span>
+    </a>
+    <div class="page-title__text">
+        <h1 class="page-title__heading">@displayName</h1>
+        @if (participant is not null)
+        {
+            var contact = string.Join(" · ", new[] { participant.Email, participant.Phone }.Where(x => !string.IsNullOrWhiteSpace(x)));
+            <p class="page-title__subtitle">@(string.IsNullOrWhiteSpace(contact) ? "Персональная статистика выступлений" : contact)</p>
+        }
+    </div>
+</section>
+
+<section class="home-grid">
+    <div class="group-card">
+        <div class="stat-cell__label">Турниров сыграно</div>
+        <div class="stat-cell__value stat-cell__value--blue">@Model.TotalTournaments</div>
+        <div class="text-small text-muted">Побед в турнирах: @Model.TournamentsWon</div>
+    </div>
+    <div class="group-card">
+        <div class="stat-cell__label">Матчей сыграно</div>
+        <div class="stat-cell__value">@Model.TotalMatches</div>
+        <div class="text-small text-muted">В: @Model.TotalWins · Н: @Model.TotalDraws · П: @Model.TotalLosses</div>
+    </div>
+    <div class="group-card">
+        <div class="stat-cell__label">Процент побед</div>
+        <div class="stat-cell__value stat-cell__value--green">@Model.WinPercentage.ToString("F1")%</div>
+        <div class="progress">
+            <div class="progress__bar" style="width: @(Model.WinPercentage.ToString("F1", System.Globalization.CultureInfo.InvariantCulture))%"></div>
+        </div>
+    </div>
+    <div class="group-card">
+        <div class="stat-cell__label">Разница мячей</div>
+        <div class="stat-cell__value @(Model.GoalDifference > 0 ? "stat-cell__value--green" : Model.GoalDifference < 0 ? "stat-cell__value--red" : "")">
+            @(Model.GoalDifference > 0 ? "+" : "")@Model.GoalDifference
+        </div>
+        <div class="text-small text-muted">Забито @Model.TotalGoalsScored · Пропущено @Model.TotalGoalsConceded</div>
+    </div>
+</section>
+
+<div class="records-grid">
+    <section class="group-card">
+        <h2 class="group-card__title">Результаты матчей</h2>
+        <div class="stat-grid">
+            <div class="stat-cell">
+                <div class="stat-cell__value stat-cell__value--green">@Model.TotalWins</div>
+                <div class="stat-cell__label">Победы</div>
+            </div>
+            <div class="stat-cell">
+                <div class="stat-cell__value stat-cell__value--orange">@Model.TotalDraws</div>
+                <div class="stat-cell__label">Ничьи</div>
+            </div>
+            <div class="stat-cell">
+                <div class="stat-cell__value stat-cell__value--red">@Model.TotalLosses</div>
+                <div class="stat-cell__label">Поражения</div>
+            </div>
+        </div>
+    </section>
+
+    <section class="group-card">
+        <h2 class="group-card__title">Средние показатели за матч</h2>
+        <div class="stat-grid stat-grid--2">
+            <div class="stat-cell">
+                <div class="stat-cell__value stat-cell__value--blue">@avgScored.ToString("F2")</div>
+                <div class="stat-cell__label">Голов забито / матч</div>
+            </div>
+            <div class="stat-cell">
+                <div class="stat-cell__value stat-cell__value--red">@avgConceded.ToString("F2")</div>
+                <div class="stat-cell__label">Голов пропущено / матч</div>
+            </div>
+        </div>
+    </section>
+</div>

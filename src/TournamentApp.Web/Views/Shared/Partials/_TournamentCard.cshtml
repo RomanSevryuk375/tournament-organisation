@@ -1,0 +1,121 @@
+@model Tournament
+@{
+    var menuId = $"tournament-menu-{Model.Id}";
+    var returnUrl = $"{Context.Request.Path}{Context.Request.QueryString}";
+    var editUrl = Url.Action("Edit", "Tournaments", new { id = Model.Id, returnUrl });
+    var deleteUrl = Url.Action("Delete", "Tournaments", new { id = Model.Id });
+    var typeLabel = Model.Type switch
+    {
+        TournamentType.FiveVsFive => "5 на 5",
+        TournamentType.FiveVsFiveBig => "5 на 5 с большими",
+        TournamentType.ElevenVsEleven => "11 на 11",
+        _ => Model.Type.ToString()
+    };
+    var genderLabel = Model.Gender switch
+    {
+        TeamGender.Men => "Мужчины",
+        TeamGender.Women => "Женщины",
+        _ => Model.Gender.ToString()
+    };
+    var genderVariant = Model.Gender == TeamGender.Women ? "purple-stroke" : "blue-stroke";
+    var participantNames = Model.TournamentParticipants
+        .OrderBy(tp => tp.Participant.Name)
+        .Select(tp => tp.Participant.Name)
+        .ToList();
+    var countMod100 = participantNames.Count % 100;
+    var countMod10 = participantNames.Count % 10;
+    var participantWord = countMod100 is >= 11 and <= 14
+        ? "участников"
+        : countMod10 == 1
+            ? "участник"
+            : countMod10 is >= 2 and <= 4
+                ? "участника"
+                : "участников";
+}
+
+<article class="tournament-card @(Model.IsCompleted ? "tournament-card--completed" : "")">
+    <div class="tournament-card__body">
+        <div class="badge-group">
+            @if (Model.IsCompleted)
+            {
+                <partial name="Partials/_BadgeLabel" model='new BadgeViewModel("Завершён", "green-fill", "check-circle.svg")' />
+                @if (Model.Winner is not null)
+                {
+                    <partial name="Partials/_BadgeLabel" model='new BadgeViewModel($"Победитель: {Model.Winner.Name}", "orange-fill", "trophy.svg")' />
+                }
+            }
+            else
+            {
+                <partial name="Partials/_BadgeLabel" model='new BadgeViewModel("В процессе", "gray-stroke", "clock.svg")' />
+            }
+        </div>
+
+        <div class="tournament-card__header">
+            <h2 class="tournament-card__title">@Model.Name</h2>
+            <div class="tournament-card__meta">
+                <img src="~/icons/calendar.svg" alt="" class="ui-icon ui-icon--muted" width="16" height="16" />
+                <span>@Model.StartDate.ToString("dd.MM.yyyy")</span>
+            </div>
+        </div>
+
+        <div class="badge-group">
+            <partial name="Partials/_BadgeLabel" model='new BadgeViewModel(typeLabel, "black-stroke")' />
+            <partial name="Partials/_BadgeLabel" model='new BadgeViewModel(genderLabel, genderVariant)' />
+            @if (Model.HasThirdPlaceMatch)
+            {
+                <partial name="Partials/_BadgeLabel" model='new BadgeViewModel("Матч за 3-е место", "orange-stroke")' />
+            }
+        </div>
+
+        <div class="tournament-card__participants">
+            <div class="tournament-card__participants-count">
+                <img src="~/icons/team.svg" alt="" class="ui-icon ui-icon--muted" width="16" height="16" />
+                <span>@participantNames.Count @participantWord</span>
+            </div>
+            @if (participantNames.Count > 0)
+            {
+                <p>@string.Join(", ", participantNames)</p>
+            }
+        </div>
+    </div>
+
+    <div class="tournament-card__footer">
+        <div class="tournament-card__actions">
+            <a asp-controller="Tournaments" asp-action="Matches" asp-route-id="@Model.Id" class="btn btn--secondary">
+                <img src="~/icons/tournament.svg" alt="" class="ui-icon" width="16" height="16" />
+                <span>Матчи</span>
+            </a>
+            <a asp-controller="Tournaments" asp-action="Standings" asp-route-id="@Model.Id" class="btn btn--secondary">
+                <img src="~/icons/table.svg" alt="" class="ui-icon" width="16" height="16" />
+                <span>Таблица</span>
+            </a>
+        </div>
+
+        <div class="dropdown">
+            <button type="button"
+                    class="btn btn--secondary btn--icon"
+                    popovertarget="@menuId"
+                    data-dropdown-trigger="@menuId"
+                    aria-label="Действия с турниром @Model.Name">
+                <img src="~/icons/three-dots.svg" alt="" class="ui-icon" width="16" height="16" />
+            </button>
+            <div id="@menuId" class="dropdown-menu" popover="auto">
+                <button type="button"
+                        class="dropdown-menu__item"
+                        data-modal-url="@editUrl"
+                        data-dropdown-close="@menuId">
+                    <img src="~/icons/edit.svg" alt="" class="ui-icon" width="16" height="16" />
+                    <span>Редактировать</span>
+                </button>
+                <div class="dropdown-menu__divider" role="separator"></div>
+                <button type="button"
+                        class="dropdown-menu__item dropdown-menu__item--danger"
+                        data-modal-url="@deleteUrl"
+                        data-dropdown-close="@menuId">
+                    <img src="~/icons/trash.svg" alt="" class="ui-icon" width="16" height="16" />
+                    <span>Удалить</span>
+                </button>
+            </div>
+        </div>
+    </div>
+</article>

@@ -1,0 +1,10 @@
+@model LeagueFormViewModel
+@{
+    ViewData["Title"] = Model.IsEdit ? "Редактировать лигу" : "Добавить лигу";
+}
+
+<div class="standalone-modal-page">
+    <div class="standalone-modal-card">
+        <partial name="_LeagueFormModal" model="Model" />
+    </div>
+</div>

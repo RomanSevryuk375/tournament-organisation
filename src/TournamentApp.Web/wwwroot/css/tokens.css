@@ -1,0 +1,78 @@
+:root {
+  --color-white: #ffffff;
+  --color-gray-50: #fafafa;
+  --color-gray-100: #f4f4f5;
+  --color-gray-200: #e4e4e7;
+  --color-gray-300: #d4d4d8;
+  --color-gray-1000: #71717a;
+  --color-black: #0a0a0a;
+  --color-overlay: rgba(10, 10, 10, 0.5);
+
+  --color-green-50: #b9f8cf40;
+  --color-green-100: #b9f8cf;
+  --color-green-500: #16a34a;
+  --color-green-900: #016630;
+  --color-green-1000: #0d542b;
+
+  --color-blue-50: #bedbff33;
+  --color-blue-100: #bedbff;
+  --color-blue-500: #193cb8;
+  --color-blue-900: #1c398e;
+  --color-blue-1000: #122f84;
+
+  --color-red-50: #f69d9d33;
+  --color-red-100: #f69d9d;
+  --color-red-500: #e7000b;
+  --color-red-900: #c10007;
+  --color-red-1000: #9f0712;
+
+  --color-orange-50: #ffd6a833;
+  --color-orange-100: #ffd6a8;
+  --color-orange-900: #ff6900;
+
+  --color-purple-50: #e9d4ff33;
+  --color-purple-100: #e9d4ff;
+  --color-purple-900: #6e11b0;
+
+  --font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --text-xs: 12px;
+  --text-sm: 14px;
+  --text-base: 16px;
+  --text-lg: 18px;
+  --text-xl: 20px;
+  --text-3xl: 30px;
+
+  --leading-xs: 16px;
+  --leading-sm: 20px;
+  --leading-base: 24px;
+  --leading-lg: 28px;
+  --leading-3xl: 36px;
+
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+
+  --space-50: 2px;
+  --space-100: 4px;
+  --space-200: 8px;
+  --space-300: 12px;
+  --space-400: 16px;
+  --space-500: 24px;
+  --space-600: 32px;
+
+  --radius-100: 6px;
+  --radius-200: 8px;
+  --radius-300: 12px;
+  --radius-full: 9999px;
+
+  --shadow-sidebar: 0 1px 2px -1px rgba(0, 0, 0, 0.1), 0 1px 3px 0 rgba(0, 0, 0, 0.1);
+  --shadow-card-hover: 0 4px 12px -2px rgba(0, 0, 0, 0.08), 0 2px 4px -2px rgba(0, 0, 0, 0.04);
+  --shadow-modal: 0 4px 6px -4px rgba(0, 0, 0, 0.1), 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+  --shadow-dropdown: 0 4px 12px -2px rgba(0, 0, 0, 0.12), 0 2px 4px -2px rgba(0, 0, 0, 0.06);
+
+  --sidebar-width: 230px;
+  --mobile-header-height: 56px;
+
+  --transition-fast: 150ms ease;
+}

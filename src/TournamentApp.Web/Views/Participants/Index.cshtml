@@ -1,0 +1,40 @@
+@model IEnumerable<Participant>
+@{
+    ViewData["Title"] = "Участники";
+    var list = Model.ToList();
+}
+
+<section class="page-title">
+    <div class="page-title__text">
+        <h1 class="page-title__heading">Участники</h1>
+        <p class="page-title__subtitle">Управление участниками турниров, добавление новых игроков</p>
+    </div>
+    <div class="page-title__actions">
+        <button type="button"
+                class="btn btn--blue"
+                data-modal-url="@Url.Action("Create", "Participants")">
+            <img src="~/icons/plus.svg" alt="" class="ui-icon" width="16" height="16" />
+            <span>Добавить участника</span>
+        </button>
+    </div>
+</section>
+
+@if (list.Count == 0)
+{
+    <partial name="Partials/_EmptyCard" model='new EmptyCardViewModel(
+        "participant.svg",
+        "Участники не найдены",
+        "Пока не добавлено ни одного участника. Создайте первого игрока, чтобы запускать турниры.",
+        "Добавить участника",
+        Url.Action("Create", "Participants"),
+        IsModalAction: true)' />
+}
+else
+{
+    <div class="cards-grid">
+        @foreach (var participant in list)
+        {
+            <partial name="Partials/_ParticipantCard" model="participant" />
+        }
+    </div>
+}

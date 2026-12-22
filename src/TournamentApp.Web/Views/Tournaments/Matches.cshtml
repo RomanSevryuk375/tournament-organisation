@@ -1,0 +1,168 @@
+@model TournamentMatchesViewModel
+@{
+    ViewData["Title"] = $"Матчи — {Model.Tournament.Name}";
+    var returnUrl = $"{Context.Request.Path}{Context.Request.QueryString}";
+    var teamByParticipant = Model.Tournament.TournamentParticipants
+        .ToDictionary(tp => tp.ParticipantId, tp => tp.TeamName);
+
+    var groupMatches = Model.Matches.Where(m => m.Type == TournamentApp.Domain.Enums.MatchType.Group).ToList();
+    var playoffMatches = Model.Matches.Where(m => m.Type == TournamentApp.Domain.Enums.MatchType.Playoff).ToList();
+    var thirdPlaceMatches = Model.Matches.Where(m => m.Type == TournamentApp.Domain.Enums.MatchType.ThirdPlace).ToList();
+    var finalMatches = Model.Matches.Where(m => m.Type == TournamentApp.Domain.Enums.MatchType.Final).ToList();
+
+    MatchCardViewModel ToCard(TournamentApp.Domain.Models.Match m) => new(
+        m,
+        teamByParticipant.GetValueOrDefault(m.HomeParticipantId),
+        teamByParticipant.GetValueOrDefault(m.AwayParticipantId));
+}
+
+<section class="page-title">
+    <a asp-action="Index" class="btn btn--secondary page-title__back">
+        <img src="~/icons/arrow-left.svg" alt="" class="ui-icon" width="16" height="16" />
+        <span>Назад</span>
+    </a>
+    <div class="page-title__text">
+        <h1 class="page-title__heading">Матчи турнира</h1>
+        <p class="page-title__subtitle">@Model.Tournament.Name</p>
+    </div>
+    <div class="page-title__actions">
+        @if (Model.HasUncompletedGroupMatches)
+        {
+            <form asp-action="GenerateRandomGroupResults"
+                  asp-route-id="@Model.Tournament.Id"
+                  method="post"
+                  class="inline-form"
+                  data-confirm="Сгенерировать случайные результаты для всех незавершённых групповых матчей?">
+                @Html.AntiForgeryToken()
+                <button type="submit" class="btn btn--secondary">
+                    <img src="~/icons/spinner.svg" alt="" class="ui-icon" width="16" height="16" />
+                    <span>Случайные счета</span>
+                </button>
+            </form>
+        }
+
+        @if (Model.CanGeneratePlayoff)
+        {
+            <form asp-action="GeneratePlayoff" asp-route-id="@Model.Tournament.Id" method="post" class="inline-form">
+                @Html.AntiForgeryToken()
+                <button type="submit" class="btn btn--primary">
+                    <img src="~/icons/trophy.svg" alt="" class="ui-icon" width="16" height="16" />
+                    <span>Генерировать плей-офф</span>
+                </button>
+            </form>
+        }
+
+        @if (Model.CanRegeneratePlayoff)
+        {
+            <form asp-action="RegeneratePlayoff"
+                  asp-route-id="@Model.Tournament.Id"
+                  method="post"
+                  class="inline-form"
+                  data-confirm="Перегенерировать плей-офф по текущей таблице? Существующие матчи плей-офф и финала будут заменены.">
+                @Html.AntiForgeryToken()
+                <button type="submit" class="btn btn--blue">
+                    <img src="~/icons/spinner.svg" alt="" class="ui-icon" width="16" height="16" />
+                    <span>Перегенерировать плей-офф</span>
+                </button>
+            </form>
+        }
+
+        @if (Model.CanGenerateFinal)
+        {
+            <form asp-action="GenerateFinal" asp-route-id="@Model.Tournament.Id" method="post" class="inline-form">
+                @Html.AntiForgeryToken()
+                <button type="submit" class="btn btn--primary">
+                    <img src="~/icons/trophy.svg" alt="" class="ui-icon" width="16" height="16" />
+                    <span>Создать финал</span>
+                </button>
+            </form>
+        }
+
+        <button type="button"
+                class="btn btn--secondary"
+                data-modal-url="@Url.Action("Edit", "Tournaments", new { id = Model.Tournament.Id, returnUrl })">
+            <img src="~/icons/edit.svg" alt="" class="ui-icon" width="16" height="16" />
+            <span>Редактировать</span>
+        </button>
+        <a asp-action="Standings" asp-route-id="@Model.Tournament.Id" class="btn btn--blue">
+            <img src="~/icons/table.svg" alt="" class="ui-icon" width="16" height="16" />
+            <span>Таблица</span>
+        </a>
+    </div>
+</section>
+
+@if (Model.Matches.Count == 0)
+{
+    <partial name="Partials/_EmptyCard" model='new EmptyCardViewModel(
+        "tournament.svg",
+        "Матчи не найдены",
+        "В этом турнире пока нет сгенерированных матчей.")' />
+}
+else
+{
+    if (groupMatches.Count > 0)
+    {
+        <section class="stage-section">
+            <h2 class="stage-section__title">
+                <img src="~/icons/table.svg" alt="" class="ui-icon ui-icon--muted" width="16" height="16" />
+                <span>Групповая стадия</span>
+                <span class="badge badge--gray-stroke">@groupMatches.Count(m => m.IsCompleted) / @groupMatches.Count</span>
+            </h2>
+            <div class="cards-grid">
+                @foreach (var match in groupMatches)
+                {
+                    <partial name="Partials/_MatchCard" model="ToCard(match)" />
+                }
+            </div>
+        </section>
+    }
+
+    if (playoffMatches.Count > 0)
+    {
+        <section class="stage-section">
+            <h2 class="stage-section__title">
+                <img src="~/icons/tournament.svg" alt="" class="ui-icon ui-icon--blue" width="16" height="16" />
+                <span>Плей-офф (полуфинал)</span>
+                <span class="badge badge--blue-stroke">@playoffMatches.Count(m => m.IsCompleted) / @playoffMatches.Count</span>
+            </h2>
+            <div class="cards-grid">
+                @foreach (var match in playoffMatches)
+                {
+                    <partial name="Partials/_MatchCard" model="ToCard(match)" />
+                }
+            </div>
+        </section>
+    }
+
+    if (thirdPlaceMatches.Count > 0)
+    {
+        <section class="stage-section">
+            <h2 class="stage-section__title">
+                <img src="~/icons/trophy.svg" alt="" class="ui-icon ui-icon--muted" width="16" height="16" />
+                <span>Матч за 3-е место</span>
+            </h2>
+            <div class="cards-grid">
+                @foreach (var match in thirdPlaceMatches)
+                {
+                    <partial name="Partials/_MatchCard" model="ToCard(match)" />
+                }
+            </div>
+        </section>
+    }
+
+    if (finalMatches.Count > 0)
+    {
+        <section class="stage-section">
+            <h2 class="stage-section__title">
+                <img src="~/icons/trophy.svg" alt="" class="ui-icon ui-icon--orange" width="16" height="16" />
+                <span>Финал</span>
+            </h2>
+            <div class="cards-grid">
+                @foreach (var match in finalMatches)
+                {
+                    <partial name="Partials/_MatchCard" model="ToCard(match)" />
+                }
+            </div>
+        </section>
+    }
+}

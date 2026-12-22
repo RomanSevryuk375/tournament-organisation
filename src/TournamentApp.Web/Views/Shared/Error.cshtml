@@ -1,0 +1,13 @@
+@model ErrorViewModel
+@{
+    ViewData["Title"] = "Ошибка";
+}
+
+<partial name="Partials/_EmptyCard" model='new EmptyCardViewModel(
+    "question.svg",
+    "Произошла ошибка",
+    Model.ShowRequestId ? $"Не удалось обработать запрос. Идентификатор запроса: {Model.RequestId}" : "Не удалось обработать запрос. Попробуйте вернуться на главную страницу.",
+    "На главную",
+    Url.Action("Index", "Home"),
+    IsModalAction: false,
+    ActionVariant: "primary")' />

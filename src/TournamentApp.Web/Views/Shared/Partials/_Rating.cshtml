@@ -1,0 +1,25 @@
+@model decimal
+@{
+    var clamped = Math.Clamp(Model, 0m, 5m);
+    var fullStars = (int)Math.Floor(clamped);
+    var hasHalfStar = (clamped - fullStars) >= 0.5m;
+    var emptyStars = Math.Max(0, 5 - fullStars - (hasHalfStar ? 1 : 0));
+}
+
+<span class="rating" aria-label="Рейтинг @clamped.ToString("0.0") из 5">
+    <span class="rating__stars" aria-hidden="true">
+        @for (var i = 0; i < fullStars; i++)
+        {
+            <img src="~/icons/star.svg" alt="" class="ui-icon ui-icon--xs ui-icon--orange" width="12" height="12" />
+        }
+        @if (hasHalfStar)
+        {
+            <img src="~/icons/star-half.svg" alt="" class="ui-icon ui-icon--xs ui-icon--orange" width="12" height="12" />
+        }
+        @for (var i = 0; i < emptyStars; i++)
+        {
+            <img src="~/icons/star-empty.svg" alt="" class="ui-icon ui-icon--xs ui-icon--muted" width="12" height="12" />
+        }
+    </span>
+    <span class="rating__value">@clamped.ToString("0.0")</span>
+</span>

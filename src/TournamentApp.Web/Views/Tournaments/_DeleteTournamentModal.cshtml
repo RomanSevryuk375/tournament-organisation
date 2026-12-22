@@ -1,0 +1,31 @@
+@model Tournament
+
+<form asp-controller="Tournaments"
+      asp-action="Delete"
+      asp-route-id="@Model.Id"
+      method="post"
+      class="modal-shell">
+    @Html.AntiForgeryToken()
+
+    <div class="modal-shell__header">
+        <div class="modal-shell__title-wrap">
+            <h1 class="modal-shell__title" id="appModalTitle">Удалить турнир</h1>
+        </div>
+        <button type="button" class="close-btn" data-modal-close aria-label="Закрыть">
+            <img src="~/icons/close.svg" alt="" class="ui-icon" width="16" height="16" />
+        </button>
+    </div>
+
+    <div class="modal-shell__body">
+        <p>Вы действительно хотите удалить турнир <strong>@Model.Name</strong>?</p>
+        <p class="text-small text-muted">Все матчи и результаты этого турнира будут удалены без возможности восстановления.</p>
+    </div>
+
+    <div class="modal-shell__footer">
+        <a asp-action="Index" class="btn btn--secondary" data-modal-close autofocus>Отмена</a>
+        <button type="submit" class="btn btn--danger">
+            <img src="~/icons/trash.svg" alt="" class="ui-icon" width="16" height="16" />
+            <span>Удалить</span>
+        </button>
+    </div>
+</form>

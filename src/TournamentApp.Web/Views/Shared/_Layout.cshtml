@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] — Свой Турнир</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="~/css/tokens.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/base.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/layout.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/components/buttons.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/components/badges.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/components/cards.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/components/forms.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/components/tables.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/components/modals.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/components/statistics.css" asp-append-version="true" />
+</head>
+<body>
+    <div class="app-shell">
+        <partial name="Partials/_Sidebar" />
+
+        <main class="app-main" id="main-content">
+            <partial name="Partials/_Alerts" />
+            @RenderBody()
+        </main>
+    </div>
+
+    <dialog id="appModal" class="ui-modal" closedby="any" aria-labelledby="appModalTitle"></dialog>
+
+    <dialog id="confirmModal" class="ui-modal ui-modal--sm" closedby="any" aria-labelledby="confirmModalTitle">
+        <div class="modal-shell">
+            <div class="modal-shell__header">
+                <div class="modal-shell__title-wrap">
+                    <h2 class="modal-shell__title" id="confirmModalTitle">Подтверждение действия</h2>
+                </div>
+                <button type="button" class="close-btn" data-modal-close aria-label="Закрыть">
+                    <img src="~/icons/close.svg" alt="" class="ui-icon" width="16" height="16" />
+                </button>
+            </div>
+            <div class="modal-shell__body">
+                <p id="confirmModalMessage" class="text-muted"></p>
+            </div>
+            <div class="modal-shell__footer">
+                <button type="button" class="btn btn--secondary" data-modal-close autofocus>Отмена</button>
+                <button type="button" class="btn btn--danger" id="confirmModalAccept">Подтвердить</button>
+            </div>
+        </div>
+    </dialog>
+
+    <script type="module" src="~/js/app.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>
