@@ -1,345 +1,168 @@
-@model IEnumerable<TournamentApp.Models.Match>
-
+@model TournamentMatchesViewModel
 @{
-    ViewData["Title"] = $"Матчи турнира {ViewBag.Tournament.Name}";
-    var tournament = ViewBag.Tournament as TournamentApp.Models.Tournament;
-    var groupMatches = Model.Where(m => m.Type == TournamentApp.Models.MatchType.Group).ToList();
-    var playoffMatches = Model.Where(m => m.Type == TournamentApp.Models.MatchType.Playoff).ToList();
-    var finalMatches = Model.Where(m => m.Type == TournamentApp.Models.MatchType.Final).ToList();
+    ViewData["Title"] = $"Матчи — {Model.Tournament.Name}";
+    var returnUrl = $"{Context.Request.Path}{Context.Request.QueryString}";
+    var teamByParticipant = Model.Tournament.TournamentParticipants
+        .ToDictionary(tp => tp.ParticipantId, tp => tp.TeamName);
+
+    var groupMatches = Model.Matches.Where(m => m.Type == TournamentApp.Domain.Enums.MatchType.Group).ToList();
+    var playoffMatches = Model.Matches.Where(m => m.Type == TournamentApp.Domain.Enums.MatchType.Playoff).ToList();
+    var thirdPlaceMatches = Model.Matches.Where(m => m.Type == TournamentApp.Domain.Enums.MatchType.ThirdPlace).ToList();
+    var finalMatches = Model.Matches.Where(m => m.Type == TournamentApp.Domain.Enums.MatchType.Final).ToList();
+
+    MatchCardViewModel ToCard(TournamentApp.Domain.Models.Match m) => new(
+        m,
+        teamByParticipant.GetValueOrDefault(m.HomeParticipantId),
+        teamByParticipant.GetValueOrDefault(m.AwayParticipantId));
 }
 
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <div>
-        <h1 class="text-center">Матчи турнира</h1>
-        <h4 class="text-muted text-center">@tournament?.Name</h4>
+<section class="page-title">
+    <a asp-action="Index" class="btn btn--secondary page-title__back">
+        <img src="~/icons/arrow-left.svg" alt="" class="ui-icon" width="16" height="16" />
+        <span>Назад</span>
+    </a>
+    <div class="page-title__text">
+        <h1 class="page-title__heading">Матчи турнира</h1>
+        <p class="page-title__subtitle">@Model.Tournament.Name</p>
     </div>
-    <div>
-        @if (!tournament.PlayoffGenerated && groupMatches.Any(m => m.IsCompleted))
+    <div class="page-title__actions">
+        @if (Model.HasUncompletedGroupMatches)
         {
-            <form asp-action="GeneratePlayoff" asp-route-id="@tournament.Id" method="post" class="d-inline">
-                <button type="submit" class="btn btn-warning me-2">
-                    <i class="bi bi-star"></i> Генерировать плей-офф
+            <form asp-action="GenerateRandomGroupResults"
+                  asp-route-id="@Model.Tournament.Id"
+                  method="post"
+                  class="inline-form"
+                  data-confirm="Сгенерировать случайные результаты для всех незавершённых групповых матчей?">
+                @Html.AntiForgeryToken()
+                <button type="submit" class="btn btn--secondary">
+                    <img src="~/icons/spinner.svg" alt="" class="ui-icon" width="16" height="16" />
+                    <span>Случайные счета</span>
                 </button>
             </form>
         }
-        
-        @if (tournament.PlayoffGenerated && playoffMatches.Any(m => m.IsCompleted) && !finalMatches.Any())
+
+        @if (Model.CanGeneratePlayoff)
         {
-            <form asp-action="GenerateFinal" asp-route-id="@tournament.Id" method="post" class="d-inline">
-                <button type="submit" class="btn btn-primary me-2">
-                    <i class="bi bi-trophy"></i> Создать финал
+            <form asp-action="GeneratePlayoff" asp-route-id="@Model.Tournament.Id" method="post" class="inline-form">
+                @Html.AntiForgeryToken()
+                <button type="submit" class="btn btn--primary">
+                    <img src="~/icons/trophy.svg" alt="" class="ui-icon" width="16" height="16" />
+                    <span>Генерировать плей-офф</span>
                 </button>
             </form>
         }
-        
-        @if (groupMatches.Any(m => !m.IsCompleted))
+
+        @if (Model.CanRegeneratePlayoff)
         {
-            <form asp-action="GenerateRandomGroupResults" asp-route-id="@tournament.Id" method="post" class="d-inline">
-                <button type="submit" class="btn btn-info me-2" onclick="return confirm('Это сгенерирует случайные результаты для всех незавершенных групповых матчей. Продолжить?')">
-                    <i class="bi bi-dice-5"></i> Случайные результаты
+            <form asp-action="RegeneratePlayoff"
+                  asp-route-id="@Model.Tournament.Id"
+                  method="post"
+                  class="inline-form"
+                  data-confirm="Перегенерировать плей-офф по текущей таблице? Существующие матчи плей-офф и финала будут заменены.">
+                @Html.AntiForgeryToken()
+                <button type="submit" class="btn btn--blue">
+                    <img src="~/icons/spinner.svg" alt="" class="ui-icon" width="16" height="16" />
+                    <span>Перегенерировать плей-офф</span>
                 </button>
             </form>
         }
-        
 
-        <a asp-action="Standings" asp-route-id="@tournament.Id" class="btn btn-success me-2">
-            <i class="bi bi-trophy"></i> Турнирная таблица
+        @if (Model.CanGenerateFinal)
+        {
+            <form asp-action="GenerateFinal" asp-route-id="@Model.Tournament.Id" method="post" class="inline-form">
+                @Html.AntiForgeryToken()
+                <button type="submit" class="btn btn--primary">
+                    <img src="~/icons/trophy.svg" alt="" class="ui-icon" width="16" height="16" />
+                    <span>Создать финал</span>
+                </button>
+            </form>
+        }
+
+        <button type="button"
+                class="btn btn--secondary"
+                data-modal-url="@Url.Action("Edit", "Tournaments", new { id = Model.Tournament.Id, returnUrl })">
+            <img src="~/icons/edit.svg" alt="" class="ui-icon" width="16" height="16" />
+            <span>Редактировать</span>
+        </button>
+        <a asp-action="Standings" asp-route-id="@Model.Tournament.Id" class="btn btn--blue">
+            <img src="~/icons/table.svg" alt="" class="ui-icon" width="16" height="16" />
+            <span>Таблица</span>
         </a>
-        <a asp-action="Edit"
-           asp-route-id="@tournament.Id"
-           asp-route-returnUrl="@(Context.Request.Path + Context.Request.QueryString)"
-           class="btn btn-outline-primary me-2">
-            <i class="bi bi-pencil"></i> Редактировать
-        </a>
-        <a asp-action="Index" class="btn btn-secondary">
-            <i class="bi bi-arrow-left"></i> Назад к турнирам
-        </a>
     </div>
-</div>
+</section>
 
-@if (TempData["Success"] != null)
+@if (Model.Matches.Count == 0)
 {
-    <div class="alert alert-success alert-dismissible fade show" role="alert">
-        @TempData["Success"]
-        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-    </div>
-}
-
-@if (TempData["Error"] != null)
-{
-    <div class="alert alert-danger alert-dismissible fade show" role="alert">
-        @TempData["Error"]
-        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-    </div>
-}
-
-@if (!Model.Any())
-{
-    <div class="alert alert-info text-center">
-        <h4 class="alert-heading">Матчи не найдены</h4>
-        <p>В этом турнире пока нет матчей.</p>
-    </div>
+    <partial name="Partials/_EmptyCard" model='new EmptyCardViewModel(
+        "tournament.svg",
+        "Матчи не найдены",
+        "В этом турнире пока нет сгенерированных матчей.")' />
 }
 else
 {
-    @if (groupMatches.Any())
+    if (groupMatches.Count > 0)
     {
-        <div class="mb-5">
-            <h3 class="text-center mb-4">
-                <i class="bi bi-grid-3x3-gap"></i> Групповая стадия
-            </h3>
-            <div class="row">
+        <section class="stage-section">
+            <h2 class="stage-section__title">
+                <img src="~/icons/table.svg" alt="" class="ui-icon ui-icon--muted" width="16" height="16" />
+                <span>Групповая стадия</span>
+                <span class="badge badge--gray-stroke">@groupMatches.Count(m => m.IsCompleted) / @groupMatches.Count</span>
+            </h2>
+            <div class="cards-grid">
                 @foreach (var match in groupMatches)
                 {
-                                    <div class="col-md-6 col-lg-4 mb-4">
-                    <div class="card h-100 match-card @(match.IsCompleted ? "border-success" : "border-warning")">
-                        <div class="card-header d-flex justify-content-between align-items-center">
-                            <span class="badge @(match.IsCompleted ? "bg-success" : "bg-warning")">
-                                @(match.IsCompleted ? "Завершен" : "Ожидает")
-                            </span>
-                            <small class="text-muted">Групповой матч #@match.Id</small>
-                        </div>
-                        <div class="card-body text-center">
-                            <div class="match-participants-row">
-                                <div class="match-participant-name">
-                                    <h6 class="mb-0">@match.HomeParticipant.Name</h6>
-                                </div>
-                                <div class="match-score">
-                                    @if (match.IsCompleted)
-                                    {
-                                        <h5 class="mb-0 fw-bold">@(match.HomeScore ?? 0) - @(match.AwayScore ?? 0)</h5>
-                                    }
-                                    else
-                                    {
-                                        <h5 class="mb-0 text-muted">vs</h5>
-                                    }
-                                </div>
-                                <div class="match-participant-name">
-                                    <h6 class="mb-0">@match.AwayParticipant.Name</h6>
-                                </div>
-                            </div>
-                                
-                                @if (match.IsCompleted)
-                                {
-                                    <div class="mt-3">
-                                        @if (match.Result == TournamentApp.Models.MatchResult.HomeWin)
-                                        {
-                                            <span class="badge bg-primary">Победитель: @match.HomeParticipant.Name</span>
-                                        }
-                                        else if (match.Result == TournamentApp.Models.MatchResult.AwayWin)
-                                        {
-                                            <span class="badge bg-primary">Победитель: @match.AwayParticipant.Name</span>
-                                        }
-                                        else if (match.Result == TournamentApp.Models.MatchResult.Draw)
-                                        {
-                                            <span class="badge bg-secondary">Ничья</span>
-                                        }
-                                    </div>
-                                }
-                            </div>
-                            <div class="card-footer">
-                                <div class="d-flex justify-content-between align-items-center">
-                                    <small class="text-muted">
-                                        @if (match.IsCompleted)
-                                        {
-                                            @if (match.PlayedAt.HasValue)
-                                            {
-                                                <i class="bi bi-calendar"></i> @match.PlayedAt.Value.ToString("dd.MM.yyyy HH:mm")
-                                            }
-                                            else
-                                            {
-                                                <i class="bi bi-check-circle"></i> @("Завершен")
-                                            }
-                                        }
-                                        else
-                                        {
-                                            <i class="bi bi-clock"></i> @("Не сыгран")
-                                        }
-                                    </small>
-                                    <a asp-controller="Matches" asp-action="Edit" asp-route-id="@match.Id" 
-                                       class="btn btn-outline-primary btn-sm">
-                                        <i class="bi bi-pencil"></i> Редактировать
-                                    </a>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
+                    <partial name="Partials/_MatchCard" model="ToCard(match)" />
                 }
             </div>
-        </div>
+        </section>
     }
 
-    @if (playoffMatches.Any())
+    if (playoffMatches.Count > 0)
     {
-        <div class="mb-5">
-            <h3 class="text-center mb-4">
-                <i class="bi bi-award"></i> Плей-офф (Полуфинал)
-            </h3>
-            <div class="row justify-content-center">
+        <section class="stage-section">
+            <h2 class="stage-section__title">
+                <img src="~/icons/tournament.svg" alt="" class="ui-icon ui-icon--blue" width="16" height="16" />
+                <span>Плей-офф (полуфинал)</span>
+                <span class="badge badge--blue-stroke">@playoffMatches.Count(m => m.IsCompleted) / @playoffMatches.Count</span>
+            </h2>
+            <div class="cards-grid">
                 @foreach (var match in playoffMatches)
                 {
-                                    <div class="col-md-6 col-lg-5 mb-4">
-                    <div class="card h-100 match-card border-info @(match.IsCompleted ? "bg-light" : "")">
-                        <div class="card-header bg-info text-white d-flex justify-content-between align-items-center">
-                            <span class="badge @(match.IsCompleted ? "bg-success" : "bg-warning")">
-                                @(match.IsCompleted ? "Завершен" : "Ожидает")
-                            </span>
-                            <small>Полуфинал #@match.Id</small>
-                        </div>
-                        <div class="card-body text-center">
-                            <div class="match-participants-row">
-                                <div class="match-participant-name">
-                                    <h6 class="mb-0 fw-bold">@match.HomeParticipant.Name</h6>
-                                </div>
-                                <div class="match-score">
-                                    @if (match.IsCompleted)
-                                    {
-                                        <h4 class="mb-0 fw-bold text-primary">@(match.HomeScore ?? 0) - @(match.AwayScore ?? 0)</h4>
-                                    }
-                                    else
-                                    {
-                                        <h4 class="mb-0 text-muted">vs</h4>
-                                    }
-                                </div>
-                                <div class="match-participant-name">
-                                    <h6 class="mb-0 fw-bold">@match.AwayParticipant.Name</h6>
-                                </div>
-                            </div>
-                                
-                                @if (match.IsCompleted)
-                                {
-                                    <div class="mt-3">
-                                        @if (match.Result == TournamentApp.Models.MatchResult.HomeWin)
-                                        {
-                                            <span class="badge bg-success fs-6">🏆 Победитель: @match.HomeParticipant.Name</span>
-                                        }
-                                        else if (match.Result == TournamentApp.Models.MatchResult.AwayWin)
-                                        {
-                                            <span class="badge bg-success fs-6">🏆 Победитель: @match.AwayParticipant.Name</span>
-                                        }
-                                        else if (match.Result == TournamentApp.Models.MatchResult.Draw)
-                                        {
-                                            <span class="badge bg-secondary fs-6">Ничья (требуется переигровка)</span>
-                                        }
-                                    </div>
-                                }
-                            </div>
-                            <div class="card-footer">
-                                <div class="d-flex justify-content-between align-items-center">
-                                    <small class="text-muted">
-                                        @if (match.IsCompleted)
-                                        {
-                                            @if (match.PlayedAt.HasValue)
-                                            {
-                                                <i class="bi bi-calendar"></i> @match.PlayedAt.Value.ToString("dd.MM.yyyy HH:mm")
-                                            }
-                                            else
-                                            {
-                                                <i class="bi bi-check-circle"></i> @("Завершен")
-                                            }
-                                        }
-                                        else
-                                        {
-                                            <i class="bi bi-clock"></i> @("Не сыгран")
-                                        }
-                                    </small>
-                                    <a asp-controller="Matches" asp-action="Edit" asp-route-id="@match.Id" 
-                                       class="btn btn-info btn-sm text-white">
-                                        <i class="bi bi-pencil"></i> Редактировать
-                                    </a>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
+                    <partial name="Partials/_MatchCard" model="ToCard(match)" />
                 }
             </div>
-        </div>
+        </section>
     }
 
-    @if (finalMatches.Any())
+    if (thirdPlaceMatches.Count > 0)
     {
-        <div class="mb-5">
-            <h3 class="text-center mb-4">
-                <i class="bi bi-trophy-fill"></i> Финал
-            </h3>
-            <div class="row justify-content-center">
-                @foreach (var match in finalMatches)
+        <section class="stage-section">
+            <h2 class="stage-section__title">
+                <img src="~/icons/trophy.svg" alt="" class="ui-icon ui-icon--muted" width="16" height="16" />
+                <span>Матч за 3-е место</span>
+            </h2>
+            <div class="cards-grid">
+                @foreach (var match in thirdPlaceMatches)
                 {
-                    <div class="col-md-8 col-lg-6 mb-4">
-                        <div class="card h-100 border-warning @(match.IsCompleted ? "bg-light" : "")">
-                            <div class="card-header bg-warning text-dark d-flex justify-content-between align-items-center">
-                                <span class="badge @(match.IsCompleted ? "bg-success" : "bg-danger") text-white">
-                                    @(match.IsCompleted ? "Завершен" : "Ожидает")
-                                </span>
-                                <h5 class="mb-0">🏆 ФИНАЛ 🏆</h5>
-                            </div>
-                            <div class="card-body text-center">
-                                <div class="row align-items-center">
-                                    <div class="col-4">
-                                        <h5 class="mb-0 fw-bold">@match.HomeParticipant.Name</h5>
-                                    </div>
-                                    <div class="col-4 text-center">
-                                        @if (match.IsCompleted)
-                                        {
-                                            <h3 class="mb-0 fw-bold text-warning" style="white-space: nowrap;">@(match.HomeScore ?? 0) - @(match.AwayScore ?? 0)</h3>
-                                        }
-                                        else
-                                        {
-                                            <h3 class="mb-0 text-muted">vs</h3>
-                                        }
-                                    </div>
-                                    <div class="col-4">
-                                        <h5 class="mb-0 fw-bold">@match.AwayParticipant.Name</h5>
-                                    </div>
-                                </div>
-                                
-                                @if (match.IsCompleted)
-                                {
-                                    <div class="mt-3">
-                                        @if (match.Result == TournamentApp.Models.MatchResult.HomeWin)
-                                        {
-                                            <span class="badge bg-warning fs-5 text-dark">🥇 ЧЕМПИОН: @match.HomeParticipant.Name</span>
-                                        }
-                                        else if (match.Result == TournamentApp.Models.MatchResult.AwayWin)
-                                        {
-                                            <span class="badge bg-warning fs-5 text-dark">🥇 ЧЕМПИОН: @match.AwayParticipant.Name</span>
-                                        }
-                                        else if (match.Result == TournamentApp.Models.MatchResult.Draw)
-                                        {
-                                            <span class="badge bg-secondary fs-5">⚖️ Ничья в финале</span>
-                                        }
-                                    </div>
-                                }
-                            </div>
-                            <div class="card-footer">
-                                <div class="d-flex justify-content-between align-items-center">
-                                    <small class="text-muted">
-                                        @if (match.IsCompleted)
-                                        {
-                                            @if (match.PlayedAt.HasValue)
-                                            {
-                                                <i class="bi bi-calendar"></i> @match.PlayedAt.Value.ToString("dd.MM.yyyy HH:mm")
-                                            }
-                                            else
-                                            {
-                                                <i class="bi bi-check-circle"></i> @("Завершен")
-                                            }
-                                        }
-                                        else
-                                        {
-                                            <i class="bi bi-clock"></i> @("Не сыгран")
-                                        }
-                                    </small>
-                                    <a asp-controller="Matches" asp-action="Edit" asp-route-id="@match.Id" 
-                                       class="btn btn-warning btn-sm">
-                                        <i class="bi bi-pencil"></i> Редактировать
-                                    </a>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
+                    <partial name="Partials/_MatchCard" model="ToCard(match)" />
                 }
             </div>
-        </div>
+        </section>
     }
-} 
+
+    if (finalMatches.Count > 0)
+    {
+        <section class="stage-section">
+            <h2 class="stage-section__title">
+                <img src="~/icons/trophy.svg" alt="" class="ui-icon ui-icon--orange" width="16" height="16" />
+                <span>Финал</span>
+            </h2>
+            <div class="cards-grid">
+                @foreach (var match in finalMatches)
+                {
+                    <partial name="Partials/_MatchCard" model="ToCard(match)" />
+                }
+            </div>
+        </section>
+    }
+}

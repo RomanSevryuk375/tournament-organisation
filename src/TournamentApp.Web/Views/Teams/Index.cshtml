@@ -1,229 +1,243 @@
-@model List<TournamentApp.Models.Country>
-@using TournamentApp.Models
-
+@model List<Country>
 @{
     ViewData["Title"] = "Команды";
-    var selectedGender = ViewBag.SelectedGender is Tournament.TeamGender g
-        ? g
-        : Tournament.TeamGender.Men;
+    var selectedGender = ViewBag.SelectedGender is TeamGender g ? g : TeamGender.Men;
+    var genderLabel = selectedGender == TeamGender.Men ? "Мужские" : "Женские";
 }
 
-@if (TempData["Error"] != null)
-{
-    <div class="alert alert-danger alert-dismissible fade show" role="alert">
-        @TempData["Error"]
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Закрыть"></button>
+<section class="page-title">
+    <div class="page-title__text">
+        <h1 class="page-title__heading">Команды</h1>
+        <p class="page-title__subtitle">Каталог мужских и женских команд по странам и лигам с рейтингом звёзд</p>
     </div>
-}
-
-@if (TempData["Success"] != null)
-{
-    <div class="alert alert-success alert-dismissible fade show" role="alert">
-        @TempData["Success"]
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Закрыть"></button>
+    <div class="page-title__actions">
+        <button type="button"
+                class="btn btn--outline-blue"
+                data-modal-url="@Url.Action("CreateCountry", "Teams", new { gender = selectedGender })">
+            <img src="~/icons/plus.svg" alt="" class="ui-icon" width="16" height="16" />
+            <span>Создать страну</span>
+        </button>
+        <button type="button"
+                class="btn btn--outline-blue"
+                data-modal-url="@Url.Action("CreateLeague", "Teams", new { gender = selectedGender })">
+            <img src="~/icons/plus.svg" alt="" class="ui-icon" width="16" height="16" />
+            <span>Создать лигу</span>
+        </button>
+        <button type="button"
+                class="btn btn--blue"
+                data-modal-url="@Url.Action("CreateTeam", "Teams", new { gender = selectedGender })">
+            <img src="~/icons/plus.svg" alt="" class="ui-icon" width="16" height="16" />
+            <span>Создать команду</span>
+        </button>
     </div>
-}
+</section>
 
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <h1 class="mb-0">Команды</h1>
-    <a asp-action="CreateCountry" asp-route-gender="@selectedGender" class="btn btn-success">
-        <i class="bi bi-plus-circle"></i> Добавить страну
-    </a>
+<div>
+    <nav class="tabbar" aria-label="Категория команд">
+        <a asp-action="Index"
+           asp-route-gender="@TeamGender.Men"
+           class="tabbar__item @(selectedGender == TeamGender.Men ? "is-active" : "")"
+           aria-current="@(selectedGender == TeamGender.Men ? "page" : null)">
+            Мужские
+        </a>
+        <a asp-action="Index"
+           asp-route-gender="@TeamGender.Women"
+           class="tabbar__item @(selectedGender == TeamGender.Women ? "is-active" : "")"
+           aria-current="@(selectedGender == TeamGender.Women ? "page" : null)">
+            Женские
+        </a>
+    </nav>
 </div>
 
-<ul class="nav nav-tabs mb-4" role="tablist">
-    <li class="nav-item" role="presentation">
-        <a class="nav-link @(selectedGender == Tournament.TeamGender.Men ? "active" : "")"
-           asp-action="Index"
-           asp-route-gender="@Tournament.TeamGender.Men">
-            <i class="bi bi-gender-male"></i> Мужские
-        </a>
-    </li>
-    <li class="nav-item" role="presentation">
-        <a class="nav-link @(selectedGender == Tournament.TeamGender.Women ? "active" : "")"
-           asp-action="Index"
-           asp-route-gender="@Tournament.TeamGender.Women">
-            <i class="bi bi-gender-female"></i> Женские
-        </a>
-    </li>
-</ul>
-
-@if (!Model.Any())
+@if (Model.Count == 0)
 {
-    <div class="alert alert-info">
-        <h4 class="alert-heading">Страны пока не добавлены</h4>
-        <p class="mb-0">
-            <a asp-action="CreateCountry" asp-route-gender="@selectedGender" class="alert-link">Добавьте первую страну</a>,
-            чтобы создать лиги и команды.
-        </p>
-    </div>
+    <partial name="Partials/_EmptyCard" model='new EmptyCardViewModel(
+        "country.svg",
+        "Страны пока не добавлены",
+        "Добавьте первую страну, чтобы создавать лиги и наполнять справочник команд.",
+        "Создать страну",
+        Url.Action("CreateCountry", "Teams", new { gender = selectedGender }),
+        IsModalAction: true)' />
 }
 else
 {
-    <div class="d-flex flex-column gap-4">
+    <div class="stack-lg">
         @foreach (var country in Model)
         {
-            <div class="card shadow-sm">
-                <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2 bg-light">
-                    <h2 class="h5 mb-0">
-                        <i class="bi bi-flag"></i> @country.Name
-                    </h2>
-                    <div class="d-flex flex-wrap gap-2">
-                        <a asp-action="CreateLeague"
-                           asp-route-countryId="@country.Id"
-                           asp-route-gender="@selectedGender"
-                           class="btn btn-outline-success btn-sm">
-                            <i class="bi bi-plus-circle"></i> Лига
-                        </a>
-                        <a asp-action="EditCountry"
-                           asp-route-id="@country.Id"
-                           asp-route-gender="@selectedGender"
-                           class="btn btn-outline-primary btn-sm">
-                            <i class="bi bi-pencil"></i> Редактировать
-                        </a>
+            var countryBodyId = $"country-body-{country.Id}";
+            <section class="group-card" data-collapsible>
+                <div class="group-card__header">
+                    <div class="group-card__title-wrap">
+                        <h2 class="group-card__title">
+                            <span>@country.Name</span>
+                            <span class="badge badge--gray-stroke">@country.Leagues.Count</span>
+                        </h2>
+                    </div>
+                    <div class="group-card__actions">
+                        <button type="button"
+                                class="table-btn"
+                                data-modal-url="@Url.Action("CreateLeague", "Teams", new { countryId = country.Id, gender = selectedGender })"
+                                aria-label="Добавить лигу в @country.Name"
+                                title="Добавить лигу">
+                            <img src="~/icons/plus.svg" alt="" class="ui-icon" width="16" height="16" />
+                        </button>
+                        <button type="button"
+                                class="table-btn"
+                                data-modal-url="@Url.Action("EditCountry", "Teams", new { id = country.Id, gender = selectedGender })"
+                                aria-label="Редактировать страну @country.Name"
+                                title="Редактировать">
+                            <img src="~/icons/edit.svg" alt="" class="ui-icon" width="16" height="16" />
+                        </button>
                         <form asp-action="DeleteCountry"
                               asp-route-id="@country.Id"
                               asp-route-gender="@selectedGender"
                               method="post"
-                              class="d-inline"
+                              class="inline-form"
                               data-confirm="Удалить страну «@country.Name» вместе со всеми её лигами и командами?">
-                            <button type="submit" class="btn btn-outline-danger btn-sm">
-                                <i class="bi bi-trash"></i> Удалить
+                            @Html.AntiForgeryToken()
+                            <button type="submit"
+                                    class="table-btn table-btn--danger"
+                                    aria-label="Удалить страну @country.Name"
+                                    title="Удалить">
+                                <img src="~/icons/trash.svg" alt="" class="ui-icon" width="16" height="16" />
                             </button>
                         </form>
+                        <button type="button"
+                                class="table-btn"
+                                data-collapsible-toggle
+                                aria-expanded="true"
+                                aria-controls="@countryBodyId"
+                                aria-label="Свернуть или развернуть @country.Name">
+                            <img src="~/icons/caret-up.svg" alt="" class="ui-icon ui-icon--muted collapsible-caret" width="16" height="16" />
+                        </button>
                     </div>
                 </div>
 
-                <div class="card-body">
-                    @if (!country.Leagues.Any())
+                <div class="group-card__body" id="@countryBodyId">
+                    @if (country.Leagues.Count == 0)
                     {
-                        <p class="text-muted mb-0">
-                            В этой стране пока нет лиг для категории «@(selectedGender == Tournament.TeamGender.Men ? "Мужские" : "Женские")».
-                            <a asp-action="CreateLeague"
-                               asp-route-countryId="@country.Id"
-                               asp-route-gender="@selectedGender">Добавить лигу</a>.
-                        </p>
+                        <partial name="Partials/_EmptyCard" model='new EmptyCardViewModel(
+                            "team.svg",
+                            $"Нет лиг в категории «{genderLabel}»",
+                            "Добавьте лигу для этой страны, чтобы начать добавлять команды.",
+                            "Создать лигу",
+                            Url.Action("CreateLeague", "Teams", new { countryId = country.Id, gender = selectedGender }),
+                            IsModalAction: true,
+                            ActionVariant: "secondary",
+                            Compact: true)' />
                     }
                     else
                     {
-                        <div class="d-flex flex-column gap-3">
+                        <div class="stack-md">
                             @foreach (var league in country.Leagues)
                             {
-                                <div class="border rounded p-3">
-                                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-                                        <h3 class="h6 mb-0">
-                                            <i class="bi bi-diagram-3"></i> @league.Name
-                                            <span class="badge bg-secondary ms-1">@league.Teams.Count</span>
-                                        </h3>
-                                        <div class="d-flex flex-wrap gap-2">
-                                            <a asp-action="CreateTeam"
-                                               asp-route-leagueId="@league.Id"
-                                               asp-route-gender="@selectedGender"
-                                               class="btn btn-outline-success btn-sm">
-                                                <i class="bi bi-plus-circle"></i> Команда
-                                            </a>
-                                            <a asp-action="EditLeague"
-                                               asp-route-id="@league.Id"
-                                               class="btn btn-outline-primary btn-sm">
-                                                <i class="bi bi-pencil"></i> Изменить
-                                            </a>
+                                var leagueBodyId = $"league-body-{league.Id}";
+                                <div class="league-box" data-collapsible>
+                                    <div class="group-card__header">
+                                        <div class="group-card__title">
+                                            <span>@league.Name</span>
+                                            <span class="badge badge--gray-stroke">@league.Teams.Count</span>
+                                        </div>
+                                        <div class="group-card__actions">
+                                            <button type="button"
+                                                    class="table-btn"
+                                                    data-modal-url="@Url.Action("CreateTeam", "Teams", new { leagueId = league.Id, gender = selectedGender })"
+                                                    aria-label="Добавить команду в @league.Name"
+                                                    title="Добавить команду">
+                                                <img src="~/icons/plus.svg" alt="" class="ui-icon" width="16" height="16" />
+                                            </button>
+                                            <button type="button"
+                                                    class="table-btn"
+                                                    data-modal-url="@Url.Action("EditLeague", "Teams", new { id = league.Id })"
+                                                    aria-label="Редактировать лигу @league.Name"
+                                                    title="Редактировать">
+                                                <img src="~/icons/edit.svg" alt="" class="ui-icon" width="16" height="16" />
+                                            </button>
                                             <form asp-action="DeleteLeague"
                                                   asp-route-id="@league.Id"
                                                   asp-route-gender="@selectedGender"
                                                   method="post"
-                                                  class="d-inline"
+                                                  class="inline-form"
                                                   data-confirm="Удалить лигу «@league.Name» и все её команды?">
-                                                <button type="submit" class="btn btn-outline-danger btn-sm">
-                                                    <i class="bi bi-trash"></i> Удалить
+                                                @Html.AntiForgeryToken()
+                                                <button type="submit"
+                                                        class="table-btn table-btn--danger"
+                                                        aria-label="Удалить лигу @league.Name"
+                                                        title="Удалить">
+                                                    <img src="~/icons/trash.svg" alt="" class="ui-icon" width="16" height="16" />
                                                 </button>
                                             </form>
+                                            <button type="button"
+                                                    class="table-btn"
+                                                    data-collapsible-toggle
+                                                    aria-expanded="true"
+                                                    aria-controls="@leagueBodyId"
+                                                    aria-label="Свернуть или развернуть @league.Name">
+                                                <img src="~/icons/caret-up.svg" alt="" class="ui-icon ui-icon--muted collapsible-caret" width="16" height="16" />
+                                            </button>
                                         </div>
                                     </div>
 
-                                    @if (!league.Teams.Any())
-                                    {
-                                        <p class="text-muted small mb-0">В этой лиге пока нет команд.</p>
-                                    }
-                                    else
-                                    {
-                                        <div class="table-responsive">
-                                            <table class="table table-sm table-hover align-middle mb-0">
-                                                <thead>
-                                                    <tr>
-                                                        <th>Команда</th>
-                                                        <th>Рейтинг</th>
-                                                        <th class="text-end">Действия</th>
-                                                    </tr>
-                                                </thead>
-                                                <tbody>
-                                                    @foreach (var team in league.Teams)
-                                                    {
-                                                        var fullStars = (int)Math.Floor(team.Stars);
-                                                        var hasHalfStar = (team.Stars - fullStars) >= 0.5m;
-                                                        var emptyStars = 5 - fullStars - (hasHalfStar ? 1 : 0);
+                                    <div class="league-box__body" id="@leagueBodyId">
+                                        @if (league.Teams.Count == 0)
+                                        {
+                                            <p class="text-small text-muted">В этой лиге пока нет команд.</p>
+                                        }
+                                        else
+                                        {
+                                            <div class="ui-table-wrap" tabindex="0" role="region" aria-label="Команды лиги @league.Name">
+                                                <table class="ui-table">
+                                                    <thead>
                                                         <tr>
-                                                            <td class="fw-medium">@team.Name</td>
-                                                            <td>
-                                                                <span class="text-warning" aria-hidden="true">
-                                                                    @for (var i = 0; i < fullStars; i++)
-                                                                    {
-                                                                        <i class="bi bi-star-fill"></i>
-                                                                    }
-                                                                    @if (hasHalfStar)
-                                                                    {
-                                                                        <i class="bi bi-star-half"></i>
-                                                                    }
-                                                                    @for (var i = 0; i < emptyStars; i++)
-                                                                    {
-                                                                        <i class="bi bi-star"></i>
-                                                                    }
-                                                                </span>
-                                                                <span class="ms-1 text-muted small">@team.Stars.ToString("0.0")</span>
-                                                            </td>
-                                                            <td class="text-end">
-                                                                <a asp-action="EditTeam"
-                                                                   asp-route-id="@team.Id"
-                                                                   class="btn btn-outline-primary btn-sm">
-                                                                    <i class="bi bi-pencil"></i>
-                                                                </a>
-                                                                <form asp-action="DeleteTeam"
-                                                                      asp-route-id="@team.Id"
-                                                                      asp-route-gender="@selectedGender"
-                                                                      method="post"
-                                                                      class="d-inline"
-                                                                      data-confirm="Удалить команду «@team.Name»?">
-                                                                    <button type="submit" class="btn btn-outline-danger btn-sm" aria-label="Удалить команду @team.Name">
-                                                                        <i class="bi bi-trash"></i>
-                                                                    </button>
-                                                                </form>
-                                                            </td>
+                                                            <th>Команда</th>
+                                                            <th>Рейтинг</th>
+                                                            <th class="text-right" style="width: 100px;">Действия</th>
                                                         </tr>
-                                                    }
-                                                </tbody>
-                                            </table>
-                                        </div>
-                                    }
+                                                    </thead>
+                                                    <tbody>
+                                                        @foreach (var team in league.Teams)
+                                                        {
+                                                            <tr>
+                                                                <td class="fw-medium">@team.Name</td>
+                                                                <td>
+                                                                    <partial name="Partials/_Rating" model="team.Stars" />
+                                                                </td>
+                                                                <td class="text-right">
+                                                                    <span class="table-actions">
+                                                                        <button type="button"
+                                                                                class="table-btn"
+                                                                                data-modal-url="@Url.Action("EditTeam", "Teams", new { id = team.Id })"
+                                                                                aria-label="Редактировать команду @team.Name">
+                                                                            <img src="~/icons/edit.svg" alt="" class="ui-icon" width="16" height="16" />
+                                                                        </button>
+                                                                        <form asp-action="DeleteTeam"
+                                                                              asp-route-id="@team.Id"
+                                                                              asp-route-gender="@selectedGender"
+                                                                              method="post"
+                                                                              class="inline-form"
+                                                                              data-confirm="Удалить команду «@team.Name»?">
+                                                                            @Html.AntiForgeryToken()
+                                                                            <button type="submit"
+                                                                                    class="table-btn table-btn--danger"
+                                                                                    aria-label="Удалить команду @team.Name">
+                                                                                <img src="~/icons/trash.svg" alt="" class="ui-icon" width="16" height="16" />
+                                                                            </button>
+                                                                        </form>
+                                                                    </span>
+                                                                </td>
+                                                            </tr>
+                                                        }
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                        }
+                                    </div>
                                 </div>
                             }
                         </div>
                     }
                 </div>
-            </div>
+            </section>
         }
     </div>
-}
-
-@section Scripts {
-    <script>
-        document.addEventListener('submit', function (event) {
-            const form = event.target;
-            if (!(form instanceof HTMLFormElement)) {
-                return;
-            }
-            const message = form.getAttribute('data-confirm');
-            if (message && !window.confirm(message)) {
-                event.preventDefault();
-            }
-        });
-    </script>
 }

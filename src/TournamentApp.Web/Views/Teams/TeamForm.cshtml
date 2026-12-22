@@ -1,67 +1,10 @@
-@model TournamentApp.Models.Team
-@using Microsoft.AspNetCore.Mvc.Rendering
-@using TournamentApp.Models
-
+@model TeamFormViewModel
 @{
-    var isEdit = ViewBag.IsEdit is bool b && b;
-    var selectedGender = ViewBag.SelectedGender is Tournament.TeamGender g
-        ? g
-        : Tournament.TeamGender.Men;
-    var leagues = ViewBag.Leagues as List<SelectListItem> ?? [];
-    var starOptions = ViewBag.StarOptions as List<SelectListItem> ?? [];
-    ViewData["Title"] = isEdit ? "Редактировать команду" : "Добавить команду";
+    ViewData["Title"] = Model.IsEdit ? "Редактировать команду" : "Добавить команду";
 }
 
-<div class="row">
-    <div class="col-md-6 offset-md-3">
-        <div class="card">
-            <div class="card-header">
-                <h1 class="h4 mb-0">@ViewData["Title"]</h1>
-            </div>
-            <div class="card-body">
-                <form asp-action="@(isEdit ? "EditTeam" : "CreateTeam")" method="post">
-                    <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
-                    @if (isEdit)
-                    {
-                        <input type="hidden" asp-for="Id" />
-                    }
-                    <input type="hidden" name="gender" value="@selectedGender" />
-
-                    <div class="mb-3">
-                        <label asp-for="LeagueId" class="form-label">Лига <span aria-hidden="true">*</span></label>
-                        <select asp-for="LeagueId" asp-items="leagues" class="form-select" required>
-                            <option value="">-- Выберите лигу --</option>
-                        </select>
-                        <span asp-validation-for="LeagueId" class="text-danger"></span>
-                    </div>
-
-                    <div class="mb-3">
-                        <label asp-for="Name" class="form-label">Название команды <span aria-hidden="true">*</span></label>
-                        <input asp-for="Name" class="form-control" placeholder="Например, Реал Мадрид" required />
-                        <span asp-validation-for="Name" class="text-danger"></span>
-                    </div>
-
-                    <div class="mb-3">
-                        <label asp-for="Stars" class="form-label">Звёзды <span aria-hidden="true">*</span></label>
-                        <select asp-for="Stars" asp-items="starOptions" class="form-select" required></select>
-                        <span asp-validation-for="Stars" class="text-danger"></span>
-                        <div class="form-text">От 0.5 до 5.0 с шагом 0.5</div>
-                    </div>
-
-                    <div class="d-flex justify-content-between">
-                        <a asp-action="Index" asp-route-gender="@selectedGender" class="btn btn-secondary">
-                            <i class="bi bi-arrow-left"></i> Назад
-                        </a>
-                        <button type="submit" class="btn btn-success">
-                            <i class="bi bi-check-circle"></i> @(isEdit ? "Сохранить" : "Добавить")
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </div>
+<div class="standalone-modal-page">
+    <div class="standalone-modal-card">
+        <partial name="_TeamFormModal" model="Model" />
     </div>
 </div>
-
-@section Scripts {
-    @{await Html.RenderPartialAsync("_ValidationScriptsPartial");}
-}

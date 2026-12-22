@@ -1,0 +1,77 @@
+@model ParticipantFormViewModel
+@{
+    var isEdit = Model.IsEdit;
+    var actionName = isEdit ? "Edit" : "Create";
+    var title = isEdit ? "Редактировать участника" : "Добавить участника";
+    var hasNameError = ViewData.ModelState.TryGetValue(nameof(Model.Name), out var nameState) && nameState.Errors.Count > 0;
+    var hasEmailError = ViewData.ModelState.TryGetValue(nameof(Model.Email), out var emailState) && emailState.Errors.Count > 0;
+    var hasPhoneError = ViewData.ModelState.TryGetValue(nameof(Model.Phone), out var phoneState) && phoneState.Errors.Count > 0;
+}
+
+<form asp-controller="Participants"
+      asp-action="@actionName"
+      asp-route-id="@(isEdit ? Model.Id : null)"
+      method="post"
+      class="modal-shell">
+    @Html.AntiForgeryToken()
+    @if (isEdit)
+    {
+        <input type="hidden" asp-for="Id" />
+    }
+
+    <div class="modal-shell__header">
+        <div class="modal-shell__title-wrap">
+            <h1 class="modal-shell__title" id="appModalTitle">@title</h1>
+        </div>
+        <button type="button" class="close-btn" data-modal-close aria-label="Закрыть">
+            <img src="~/icons/close.svg" alt="" class="ui-icon" width="16" height="16" />
+        </button>
+    </div>
+
+    <div class="modal-shell__body">
+        <div asp-validation-summary="ModelOnly" class="validation-summary-errors"></div>
+
+        <div class="field">
+            <label asp-for="Name" class="field__label">
+                <span>Имя участника</span>
+                <span class="field__required" aria-hidden="true">*</span>
+            </label>
+            <input asp-for="Name"
+                   class="field__input @(hasNameError ? "field__input--error" : "")"
+                   placeholder="Введите имя участника"
+                   maxlength="50"
+                   autofocus />
+            <span asp-validation-for="Name" class="field__error"></span>
+        </div>
+
+        <div class="field">
+            <label asp-for="Email" class="field__label">Email</label>
+            <input asp-for="Email"
+                   type="email"
+                   class="field__input @(hasEmailError ? "field__input--error" : "")"
+                   placeholder="Введите Email"
+                   maxlength="100" />
+            <span class="field__hint">Формат example@email.com</span>
+            <span asp-validation-for="Email" class="field__error"></span>
+        </div>
+
+        <div class="field">
+            <label asp-for="Phone" class="field__label">Телефон</label>
+            <input asp-for="Phone"
+                   type="tel"
+                   class="field__input @(hasPhoneError ? "field__input--error" : "")"
+                   placeholder="+375 (29) 123-45-67"
+                   maxlength="20" />
+            <span class="field__hint">Формат +375 (XX) XXX-XX-XX</span>
+            <span asp-validation-for="Phone" class="field__error"></span>
+        </div>
+    </div>
+
+    <div class="modal-shell__footer">
+        <a asp-action="Index" class="btn btn--secondary" data-modal-close>Отмена</a>
+        <button type="submit" class="btn btn--primary">
+            <img src="~/icons/check-circle.svg" alt="" class="ui-icon" width="16" height="16" />
+            <span>@(isEdit ? "Сохранить изменения" : "Добавить участника")</span>
+        </button>
+    </div>
+</form>

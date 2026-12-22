@@ -1,0 +1,9 @@
+@model BadgeViewModel
+
+<span class="badge badge--@Model.Variant">
+    @if (!string.IsNullOrWhiteSpace(Model.Icon))
+    {
+        <img src="~/icons/@Model.Icon" alt="" class="ui-icon ui-icon--xs" width="12" height="12" />
+    }
+    <span>@Model.Text</span>
+</span>

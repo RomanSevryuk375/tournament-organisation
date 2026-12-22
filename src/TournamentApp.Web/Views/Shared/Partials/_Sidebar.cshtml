@@ -1,0 +1,73 @@
+@{
+    var controller = ViewContext.RouteData.Values["controller"]?.ToString() ?? "Home";
+    var navItems = new (string Controller, string Action, string Label, string Icon)[]
+    {
+        ("Home", "Index", "Главная", "home.svg"),
+        ("Tournaments", "Index", "Турниры", "tournament.svg"),
+        ("Participants", "Index", "Участники", "participant.svg"),
+        ("Teams", "Index", "Команды", "team.svg"),
+        ("Statistics", "Index", "Статистика", "statistic.svg")
+    };
+}
+
+<aside class="sidebar" aria-label="Основная навигация">
+    <div class="sidebar__header">
+        <a asp-controller="Home" asp-action="Index" class="sidebar__brand">
+            <span class="sidebar__logo">
+                <img src="~/icons/trophy.svg" alt="" class="ui-icon ui-icon--lg ui-icon--white" width="24" height="24" />
+            </span>
+            <span class="sidebar__title">Свой Турнир</span>
+        </a>
+        <p class="sidebar__subtitle">Умная сетка и статистика для игр в компании друзей</p>
+    </div>
+
+    <nav class="sidebar__nav">
+        @foreach (var item in navItems)
+        {
+            var isActive = string.Equals(controller, item.Controller, StringComparison.OrdinalIgnoreCase)
+                || (item.Controller == "Tournaments" && string.Equals(controller, "Matches", StringComparison.OrdinalIgnoreCase));
+            <a asp-controller="@item.Controller"
+               asp-action="@item.Action"
+               class="menu-link @(isActive ? "menu-link--active" : "")"
+               aria-current="@(isActive ? "page" : null)">
+                <img src="~/icons/@item.Icon" alt="" class="ui-icon" width="16" height="16" />
+                <span>@item.Label</span>
+            </a>
+        }
+    </nav>
+</aside>
+
+<header class="mobile-header">
+    <a asp-controller="Home" asp-action="Index" class="sidebar__brand">
+        <span class="sidebar__logo">
+            <img src="~/icons/trophy.svg" alt="" class="ui-icon ui-icon--md ui-icon--white" width="20" height="20" />
+        </span>
+        <span class="sidebar__title">Свой Турнир</span>
+    </a>
+
+    <button type="button"
+            class="btn btn--ghost btn--icon"
+            id="mobileMenuToggle"
+            aria-label="Открыть меню"
+            aria-expanded="false"
+            aria-controls="mobileMenu">
+        <img src="~/icons/burger-menu.svg" alt="" class="ui-icon" id="mobileMenuOpenIcon" width="16" height="16" />
+        <img src="~/icons/close.svg" alt="" class="ui-icon d-none" id="mobileMenuCloseIcon" width="16" height="16" />
+    </button>
+</header>
+
+<div class="mobile-menu-backdrop" id="mobileMenuBackdrop"></div>
+<nav class="mobile-menu" id="mobileMenu" aria-label="Мобильная навигация">
+    @foreach (var item in navItems)
+    {
+        var isActive = string.Equals(controller, item.Controller, StringComparison.OrdinalIgnoreCase)
+            || (item.Controller == "Tournaments" && string.Equals(controller, "Matches", StringComparison.OrdinalIgnoreCase));
+        <a asp-controller="@item.Controller"
+           asp-action="@item.Action"
+           class="menu-link @(isActive ? "menu-link--active" : "")"
+           aria-current="@(isActive ? "page" : null)">
+            <img src="~/icons/@item.Icon" alt="" class="ui-icon" width="16" height="16" />
+            <span>@item.Label</span>
+        </a>
+    }
+</nav>

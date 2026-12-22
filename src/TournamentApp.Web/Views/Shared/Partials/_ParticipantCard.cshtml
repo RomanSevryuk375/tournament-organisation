@@ -1,0 +1,67 @@
+@model Participant
+@{
+    var menuId = $"participant-menu-{Model.Id}";
+    var editUrl = Url.Action("Edit", "Participants", new { id = Model.Id });
+    var deleteUrl = Url.Action("Delete", "Participants", new { id = Model.Id });
+}
+
+<article class="tournament-card tournament-card--neutral">
+    <div class="tournament-card__body">
+        <div class="tournament-card__header">
+            <h2 class="tournament-card__title">@Model.Name</h2>
+            <div class="tournament-card__meta">
+                <img src="~/icons/calendar.svg" alt="" class="ui-icon ui-icon--muted" width="16" height="16" />
+                <span>Добавлен @Model.CreatedAt.ToString("dd.MM.yyyy")</span>
+            </div>
+        </div>
+
+        <div class="participant-contacts">
+            @if (!string.IsNullOrWhiteSpace(Model.Email))
+            {
+                <a href="mailto:@Model.Email">@Model.Email</a>
+            }
+            @if (!string.IsNullOrWhiteSpace(Model.Phone))
+            {
+                <a href="tel:@Model.Phone">@Model.Phone</a>
+            }
+            @if (string.IsNullOrWhiteSpace(Model.Email) && string.IsNullOrWhiteSpace(Model.Phone))
+            {
+                <span class="text-muted text-small">Контакты не указаны</span>
+            }
+        </div>
+    </div>
+
+    <div class="tournament-card__footer">
+        <a asp-controller="Statistics" asp-action="Participant" asp-route-id="@Model.Id" class="btn btn--secondary">
+            <img src="~/icons/statistic.svg" alt="" class="ui-icon" width="16" height="16" />
+            <span>Статистика</span>
+        </a>
+
+        <div class="dropdown">
+            <button type="button"
+                    class="btn btn--secondary btn--icon"
+                    popovertarget="@menuId"
+                    data-dropdown-trigger="@menuId"
+                    aria-label="Действия с участником @Model.Name">
+                <img src="~/icons/three-dots.svg" alt="" class="ui-icon" width="16" height="16" />
+            </button>
+            <div id="@menuId" class="dropdown-menu" popover="auto">
+                <button type="button"
+                        class="dropdown-menu__item"
+                        data-modal-url="@editUrl"
+                        data-dropdown-close="@menuId">
+                    <img src="~/icons/edit.svg" alt="" class="ui-icon" width="16" height="16" />
+                    <span>Редактировать</span>
+                </button>
+                <div class="dropdown-menu__divider" role="separator"></div>
+                <button type="button"
+                        class="dropdown-menu__item dropdown-menu__item--danger"
+                        data-modal-url="@deleteUrl"
+                        data-dropdown-close="@menuId">
+                    <img src="~/icons/trash.svg" alt="" class="ui-icon" width="16" height="16" />
+                    <span>Удалить</span>
+                </button>
+            </div>
+        </div>
+    </div>
+</article>

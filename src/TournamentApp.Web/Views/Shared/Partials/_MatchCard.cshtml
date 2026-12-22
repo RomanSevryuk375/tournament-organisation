@@ -1,0 +1,117 @@
+@model MatchCardViewModel
+@{
+    var match = Model.Match;
+    var stageLabel = match.Type switch
+    {
+        TournamentApp.Domain.Enums.MatchType.Group => $"Группа · #{match.Id}",
+        TournamentApp.Domain.Enums.MatchType.Playoff => $"Полуфинал · #{match.Id}",
+        TournamentApp.Domain.Enums.MatchType.ThirdPlace => $"За 3-е место · #{match.Id}",
+        TournamentApp.Domain.Enums.MatchType.Final => $"Финал · #{match.Id}",
+        _ => $"Матч #{match.Id}"
+    };
+    var cardModifier = match.Type switch
+    {
+        TournamentApp.Domain.Enums.MatchType.Playoff => "match-card--playoff",
+        TournamentApp.Domain.Enums.MatchType.ThirdPlace => "match-card--third",
+        TournamentApp.Domain.Enums.MatchType.Final => "match-card--final",
+        _ => match.IsCompleted ? "match-card--completed" : ""
+    };
+    var editUrl = Url.Action("Edit", "Matches", new { id = match.Id });
+}
+
+<article class="match-card @cardModifier">
+    <div class="match-card__header">
+        @if (match.IsCompleted)
+        {
+            <partial name="Partials/_BadgeLabel" model='new BadgeViewModel("Завершён", "green-fill", "check-circle.svg")' />
+        }
+        else
+        {
+            <partial name="Partials/_BadgeLabel" model='new BadgeViewModel("Ожидает", "orange-stroke", "clock.svg")' />
+        }
+        <span class="match-card__label">@stageLabel</span>
+    </div>
+
+    <div class="match-card__body">
+        <div class="match-versus">
+            <div class="match-team">
+                <span class="match-team__name">@match.HomeParticipant.Name</span>
+                @if (!string.IsNullOrWhiteSpace(Model.HomeTeamName))
+                {
+                    <span class="match-team__club">@Model.HomeTeamName</span>
+                }
+            </div>
+
+            @if (match.IsCompleted && match.HomeScore.HasValue && match.AwayScore.HasValue)
+            {
+                <div class="match-score">@match.HomeScore : @match.AwayScore</div>
+            }
+            else
+            {
+                <div class="match-score match-score--pending">vs</div>
+            }
+
+            <div class="match-team">
+                <span class="match-team__name">@match.AwayParticipant.Name</span>
+                @if (!string.IsNullOrWhiteSpace(Model.AwayTeamName))
+                {
+                    <span class="match-team__club">@Model.AwayTeamName</span>
+                }
+            </div>
+        </div>
+
+        @if (match.IsCompleted)
+        {
+            if (match.Result == MatchResult.HomeWin)
+            {
+                var badgeText = match.Type == TournamentApp.Domain.Enums.MatchType.Final
+                    ? $"Чемпион: {match.HomeParticipant.Name}"
+                    : $"Победитель: {match.HomeParticipant.Name}";
+                var badgeVariant = match.Type == TournamentApp.Domain.Enums.MatchType.Final ? "orange-fill" : "green-stroke";
+                <partial name="Partials/_BadgeLabel" model='new BadgeViewModel(badgeText, badgeVariant, "trophy.svg")' />
+            }
+            else if (match.Result == MatchResult.AwayWin)
+            {
+                var badgeText = match.Type == TournamentApp.Domain.Enums.MatchType.Final
+                    ? $"Чемпион: {match.AwayParticipant.Name}"
+                    : $"Победитель: {match.AwayParticipant.Name}";
+                var badgeVariant = match.Type == TournamentApp.Domain.Enums.MatchType.Final ? "orange-fill" : "green-stroke";
+                <partial name="Partials/_BadgeLabel" model='new BadgeViewModel(badgeText, badgeVariant, "trophy.svg")' />
+            }
+            else if (match.Result == MatchResult.Draw)
+            {
+                var drawText = match.Type == TournamentApp.Domain.Enums.MatchType.Final
+                    ? "Ничья (нужен победитель)"
+                    : "Ничья";
+                <partial name="Partials/_BadgeLabel" model='new BadgeViewModel(drawText, "gray-stroke")' />
+            }
+        }
+    </div>
+
+    <div class="match-card__footer">
+        <div class="tournament-card__meta">
+            @if (match.IsCompleted && match.PlayedAt.HasValue)
+            {
+                <img src="~/icons/calendar.svg" alt="" class="ui-icon ui-icon--muted" width="16" height="16" />
+                <span>@match.PlayedAt.Value.ToString("dd.MM.yyyy HH:mm")</span>
+            }
+            else if (match.IsCompleted)
+            {
+                <img src="~/icons/check-circle.svg" alt="" class="ui-icon ui-icon--green" width="16" height="16" />
+                <span>Сыгран</span>
+            }
+            else
+            {
+                <img src="~/icons/clock.svg" alt="" class="ui-icon ui-icon--muted" width="16" height="16" />
+                <span>Не сыгран</span>
+            }
+        </div>
+
+        <button type="button"
+                class="btn btn--secondary btn--sm"
+                data-modal-url="@editUrl">
+            <img src="~/icons/edit.svg" alt="" class="ui-icon ui-icon--xs" width="12" height="12" />
+            <span>Счёт</span>
+        </button>
+    </div>
+</article>

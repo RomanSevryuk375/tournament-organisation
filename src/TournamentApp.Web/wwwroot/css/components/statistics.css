@@ -1,0 +1,93 @@
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-300);
+  text-align: center;
+}
+
+.stat-grid--2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.stat-cell {
+  padding: var(--space-200);
+  border-radius: var(--radius-200);
+  background-color: var(--color-gray-50);
+  border: 1px solid var(--color-gray-200);
+}
+
+.stat-cell__value {
+  font-size: var(--text-xl);
+  line-height: var(--leading-lg);
+  font-weight: var(--weight-bold);
+  color: var(--color-black);
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-cell__value--green { color: var(--color-green-900); }
+.stat-cell__value--orange { color: var(--color-orange-900); }
+.stat-cell__value--red { color: var(--color-red-900); }
+.stat-cell__value--blue { color: var(--color-blue-500); }
+
+.stat-cell__label {
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+  color: var(--color-gray-1000);
+}
+
+.progress {
+  width: 100%;
+  height: 8px;
+  background-color: var(--color-gray-100);
+  border-radius: var(--radius-full);
+  overflow: hidden;
+}
+
+.progress__bar {
+  height: 100%;
+  background-color: var(--color-green-500);
+  border-radius: var(--radius-full);
+}
+
+.h2h-matches {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-100);
+  border-top: 1px solid var(--color-gray-200);
+  padding-top: var(--space-300);
+}
+
+.h2h-match-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-200);
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+  padding: 6px var(--space-200);
+  border-radius: var(--radius-100);
+  background-color: var(--color-gray-50);
+}
+
+.h2h-match-row__score {
+  font-weight: var(--weight-semibold);
+  color: var(--color-black);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.scoring-list {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-400);
+}
+
+.scoring-list__item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-200);
+  font-size: var(--text-sm);
+  color: var(--color-black);
+}

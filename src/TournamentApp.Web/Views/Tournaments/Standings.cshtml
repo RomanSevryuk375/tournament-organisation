@@ -1,115 +1,109 @@
+@model TournamentStandingsViewModel
 @{
-    ViewData["Title"] = $"Турнирная таблица - {ViewBag.Tournament.Name}";
-    var tournament = ViewBag.Tournament as TournamentApp.Models.Tournament;
-    var standings = ViewBag.Standings as List<ParticipantStanding>;
+    ViewData["Title"] = $"Турнирная таблица — {Model.Tournament.Name}";
+    var returnUrl = $"{Context.Request.Path}{Context.Request.QueryString}";
 }
 
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <div>
-        <h1>Турнирная таблица</h1>
-        <h4 class="text-muted">@tournament?.Name</h4>
+<section class="page-title">
+    <a asp-action="Index" class="btn btn--secondary page-title__back">
+        <img src="~/icons/arrow-left.svg" alt="" class="ui-icon" width="16" height="16" />
+        <span>Назад</span>
+    </a>
+    <div class="page-title__text">
+        <h1 class="page-title__heading">Турнирная таблица</h1>
+        <p class="page-title__subtitle">@Model.Tournament.Name</p>
     </div>
-    <div>
-        <a asp-action="Matches" asp-route-id="@tournament.Id" class="btn btn-info">
-            <i class="bi bi-list-check"></i> Матчи турнира
-        </a>
-        <a asp-action="Edit"
-           asp-route-id="@tournament.Id"
-           asp-route-returnUrl="@(Context.Request.Path + Context.Request.QueryString)"
-           class="btn btn-outline-primary">
-            <i class="bi bi-pencil"></i> Редактировать
-        </a>
-        <a asp-action="Index" class="btn btn-secondary">
-            <i class="bi bi-arrow-left"></i> Назад к турнирам
+    <div class="page-title__actions">
+        <button type="button"
+                class="btn btn--secondary"
+                data-modal-url="@Url.Action("Edit", "Tournaments", new { id = Model.Tournament.Id, returnUrl })">
+            <img src="~/icons/edit.svg" alt="" class="ui-icon" width="16" height="16" />
+            <span>Редактировать</span>
+        </button>
+        <a asp-action="Matches" asp-route-id="@Model.Tournament.Id" class="btn btn--blue">
+            <img src="~/icons/tournament.svg" alt="" class="ui-icon" width="16" height="16" />
+            <span>Матчи</span>
         </a>
     </div>
-</div>
+</section>
 
-@if (!standings.Any())
+@if (Model.Standings.Count == 0)
 {
-    <div class="alert alert-info">
-        <h4 class="alert-heading">Таблица пуста</h4>
-        <p>В этом турнире пока нет сыгранных матчей для формирования таблицы.</p>
-    </div>
+    <partial name="Partials/_EmptyCard" model='new EmptyCardViewModel(
+        "table.svg",
+        "Таблица пуста",
+        "В этом турнире пока нет данных для формирования турнирной таблицы.",
+        "Перейти к матчам",
+        Url.Action("Matches", "Tournaments", new { id = Model.Tournament.Id }))' />
 }
 else
 {
-    <div class="card">
-        <div class="card-body">
-            <div class="table-responsive">
-                <table class="table table-striped table-hover">
-                    <thead class="table-dark">
-                        <tr>
-                            <th scope="col" width="50">#</th>
-                            <th scope="col">Участник</th>
-                            <th scope="col" class="text-center">И</th>
-                            <th scope="col" class="text-center">В</th>
-                            <th scope="col" class="text-center">Н</th>
-                            <th scope="col" class="text-center">П</th>
-                            <th scope="col" class="text-center">Мячи</th>
-                            <th scope="col" class="text-center">Разница</th>
-                            <th scope="col" class="text-center">Очки</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @for (int i = 0; i < standings.Count; i++)
-                        {
-                            var standing = standings[i];
-                            var position = i + 1;
-                            var rowClass = position <= 3 ? "table-success" : 
-                                          position == standings.Count ? "table-danger" : "";
-                            
-                            <tr class="@rowClass">
-                                <td class="fw-bold">
-                                    @if (position == 1)
-                                    {
-                                        <span class="badge bg-warning">1</span>
-                                    }
-                                    else if (position == 2)
-                                    {
-                                        <span class="badge bg-secondary">2</span>
-                                    }
-                                    else if (position == 3)
-                                    {
-                                        <span class="badge bg-bronze">3</span>
-                                    }
-                                    else
-                                    {
-                                        @position
-                                    }
-                                </td>
-                                <td class="fw-bold">@standing.ParticipantName</td>
-                                <td class="text-center">@standing.MatchesPlayed</td>
-                                <td class="text-center text-success fw-bold">@standing.Wins</td>
-                                <td class="text-center text-warning">@standing.Draws</td>
-                                <td class="text-center text-danger">@standing.Losses</td>
-                                <td class="text-center">@standing.GoalsFor - @standing.GoalsAgainst</td>
-                                <td class="text-center @(standing.GoalDifference > 0 ? "text-success" : standing.GoalDifference < 0 ? "text-danger" : "")">
-                                    @(standing.GoalDifference > 0 ? "+" : "")@standing.GoalDifference
-                                </td>
-                                <td class="text-center fw-bold fs-5">@standing.Points</td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
+    <div class="ui-table-wrap" tabindex="0" role="region" aria-label="Турнирная таблица">
+        <table class="ui-table">
+            <thead>
+                <tr>
+                    <th class="text-center" style="width: 56px;">#</th>
+                    <th>Участник</th>
+                    <th class="text-center" title="Игры">И</th>
+                    <th class="text-center" title="Победы">В</th>
+                    <th class="text-center" title="Ничьи">Н</th>
+                    <th class="text-center" title="Поражения">П</th>
+                    <th class="text-center">Мячи</th>
+                    <th class="text-center">Разница</th>
+                    <th class="text-center">Очки</th>
+                </tr>
+            </thead>
+            <tbody>
+                @for (var i = 0; i < Model.Standings.Count; i++)
+                {
+                    var row = Model.Standings[i];
+                    var position = i + 1;
+                    var total = Model.Standings.Count;
+                    var topLimit = Math.Min(3, Math.Max(1, total - 1));
+                    var rowClass = total >= 2 && position == total
+                        ? "is-last"
+                        : position <= topLimit
+                            ? "is-top"
+                            : "";
+                    <tr class="@rowClass">
+                        <td class="text-center fw-semibold">@position</td>
+                        <td>
+                            <div class="fw-semibold">@row.ParticipantName</div>
+                            @if (!string.IsNullOrWhiteSpace(row.TeamName))
+                            {
+                                <div class="text-small text-muted">@row.TeamName</div>
+                            }
+                        </td>
+                        <td class="text-center">@row.MatchesPlayed</td>
+                        <td class="text-center fw-semibold text-green">@row.Wins</td>
+                        <td class="text-center text-orange">@row.Draws</td>
+                        <td class="text-center text-red">@row.Losses</td>
+                        <td class="text-center">@row.GoalsFor – @row.GoalsAgainst</td>
+                        <td class="text-center fw-medium @(row.GoalDifference > 0 ? "text-green" : row.GoalDifference < 0 ? "text-red" : "text-muted")">
+                            @(row.GoalDifference > 0 ? "+" : "")@row.GoalDifference
+                        </td>
+                        <td class="text-center fw-semibold" style="font-size: 16px;">@row.Points</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <section class="group-card">
+        <h2 class="group-card__title">Система начисления очков</h2>
+        <div class="scoring-list">
+            <div class="scoring-list__item">
+                <partial name="Partials/_BadgeLabel" model='new BadgeViewModel("Победа", "green-fill")' />
+                <span>3 очка</span>
+            </div>
+            <div class="scoring-list__item">
+                <partial name="Partials/_BadgeLabel" model='new BadgeViewModel("Ничья", "orange-fill")' />
+                <span>1 очко</span>
+            </div>
+            <div class="scoring-list__item">
+                <partial name="Partials/_BadgeLabel" model='new BadgeViewModel("Поражение", "red-fill")' />
+                <span>0 очков</span>
             </div>
         </div>
-    </div>
-    
-    <div class="row mt-4">
-        <div class="col-md-6">
-            <div class="card">
-                <div class="card-header">
-                    <h5>Система начисления очков</h5>
-                </div>
-                <div class="card-body">
-                    <ul class="list-unstyled">
-                        <li><span class="badge bg-success">Победа</span> 3 очка</li>
-                        <li><span class="badge bg-warning">Ничья</span> 1 очко</li>
-                        <li><span class="badge bg-danger">Поражение</span> 0 очков</li>
-                    </ul>
-                </div>
-            </div>
-        </div>
-    </div>
-} 
+    </section>
+}

@@ -1,0 +1,143 @@
+@model TeamPickerViewModel
+@using System.Globalization
+
+<dialog id="teamPickerDialog" class="ui-modal" closedby="any" aria-labelledby="teamPickerTitle">
+    <div class="modal-shell">
+        <div class="modal-shell__header">
+            <div class="modal-shell__title-wrap">
+                <div class="badge-group">
+                    <h2 class="modal-shell__title" id="teamPickerTitle">Справочник команд</h2>
+                    <span id="teamPickerGenderBadge" class="badge badge--blue-stroke"></span>
+                </div>
+                <p id="teamPickerParticipantLabel" class="modal-shell__subtitle"></p>
+            </div>
+            <button type="button" class="close-btn" data-modal-close aria-label="Закрыть справочник команд">
+                <img src="~/icons/close.svg" alt="" class="ui-icon" width="16" height="16" />
+            </button>
+        </div>
+
+        <div class="modal-shell__body">
+            <div class="search-field">
+                <img src="~/icons/search.svg" alt="" class="ui-icon ui-icon--muted" width="16" height="16" />
+                <label for="teamSearchInput" class="sr-only">Поиск по команде, стране или лиге</label>
+                <input type="search"
+                       id="teamSearchInput"
+                       class="field__input"
+                       placeholder="Поиск по названию, стране или лиге..."
+                       autocomplete="off" />
+            </div>
+
+            <div class="picker-random">
+                <span class="text-small text-muted">Случайная по звёздам:</span>
+                <div class="picker-random__range">
+                    <span class="text-small text-muted">от</span>
+                    <select id="randomStarsMin" class="field__select" aria-label="Минимум звёзд">
+                        @for (var s = 0.5m; s <= 5.0m; s += 0.5m)
+                        {
+                            <option value="@s.ToString("0.0", CultureInfo.InvariantCulture)" selected="@(s == 0.5m)">@s.ToString("0.0") ★</option>
+                        }
+                    </select>
+                    <span class="text-small text-muted">до</span>
+                    <select id="randomStarsMax" class="field__select" aria-label="Максимум звёзд">
+                        @for (var s = 0.5m; s <= 5.0m; s += 0.5m)
+                        {
+                            <option value="@s.ToString("0.0", CultureInfo.InvariantCulture)" selected="@(s == 5.0m)">@s.ToString("0.0") ★</option>
+                        }
+                    </select>
+                </div>
+                <button type="button" id="randomTeamBtn" class="btn btn--secondary btn--sm">
+                    <img src="~/icons/spinner.svg" alt="" class="ui-icon ui-icon--xs" width="12" height="12" />
+                    <span>Случайная</span>
+                </button>
+                <p id="randomTeamError" class="field__error d-none" role="alert" style="width: 100%;"></p>
+            </div>
+
+            <p id="teamCatalogStatus" class="text-small text-muted" role="status"></p>
+
+            <div class="ui-table-wrap ui-table-wrap--scrollable" tabindex="0" role="region" aria-label="Список команд">
+                <table class="ui-table">
+                    <thead>
+                        <tr>
+                            <th>Команда</th>
+                            <th>Рейтинг</th>
+                            <th class="text-right">Выбор</th>
+                        </tr>
+                    </thead>
+                    <tbody id="teamCatalogList">
+                        @foreach (var team in Model.Teams)
+                        {
+                            var teamGender = (int)(team.League?.Gender ?? TeamGender.Men);
+                            var searchText = $"{team.Name} {team.League?.Country?.Name} {team.League?.Name}".ToLowerInvariant();
+                            <tr class="team-item"
+                                data-gender="@teamGender"
+                                data-stars="@team.Stars.ToString("0.0", CultureInfo.InvariantCulture)"
+                                data-team-name="@team.Name"
+                                data-search="@searchText">
+                                <td>
+                                    <div class="fw-medium">@team.Name</div>
+                                    <div class="text-small text-muted">@team.League?.Country?.Name · @team.League?.Name</div>
+                                </td>
+                                <td>
+                                    <partial name="Partials/_Rating" model="team.Stars" />
+                                </td>
+                                <td class="text-right">
+                                    <button type="button"
+                                            class="btn btn--primary btn--sm js-select-team"
+                                            data-team-name="@team.Name">
+                                        Выбрать
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <details id="quickCreateDetails" class="picker-quick-create">
+                <summary>
+                    <img src="~/icons/plus.svg" alt="" class="ui-icon ui-icon--green" width="16" height="16" />
+                    <span>Создать новую команду</span>
+                </summary>
+
+                <div id="quickCreateTeamForm" class="stack-sm">
+                    <div id="quickCreateError" class="alert alert--error d-none" role="alert"></div>
+                    <div id="quickNoLeaguesHint" class="alert alert--info d-none">
+                        <span>Для этой категории ещё нет лиг. <a asp-controller="Teams" asp-action="Index" target="_blank" style="text-decoration: underline;">Добавьте страну и лигу в разделе «Команды»</a>.</span>
+                    </div>
+
+                    <div class="picker-quick-create__grid">
+                        <div class="field">
+                            <label for="quickLeagueSelect" class="field__label">Лига *</label>
+                            <select id="quickLeagueSelect" class="field__select">
+                                @foreach (var league in Model.Leagues)
+                                {
+                                    <option value="@league.Id" data-gender="@((int)league.Gender)">@league.Country?.Name — @league.Name</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label for="quickTeamNameInput" class="field__label">Название *</label>
+                            <input type="text" id="quickTeamNameInput" class="field__input" maxlength="100" placeholder="Название команды..." />
+                        </div>
+                        <div class="field">
+                            <label for="quickStarsSelect" class="field__label">Звёзды *</label>
+                            <select id="quickStarsSelect" class="field__select">
+                                @for (var s = 0.5m; s <= 5.0m; s += 0.5m)
+                                {
+                                    <option value="@s.ToString("0.0", CultureInfo.InvariantCulture)" selected="@(s == 3.0m)">@s.ToString("0.0") ★</option>
+                                }
+                            </select>
+                        </div>
+                        <button type="button" id="quickCreateSubmitBtn" class="btn btn--primary">
+                            Добавить
+                        </button>
+                    </div>
+                </div>
+            </details>
+        </div>
+
+        <div class="modal-shell__footer">
+            <button type="button" class="btn btn--secondary" data-modal-close>Закрыть</button>
+        </div>
+    </div>
+</dialog>

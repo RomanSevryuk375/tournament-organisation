@@ -1,0 +1,213 @@
+@model CreateTournamentViewModel
+@{
+    var hasStartDateError = ViewData.ModelState.TryGetValue(nameof(Model.StartDate), out var s1) && s1.Errors.Count > 0;
+    var hasParticipantsError = ViewData.ModelState.TryGetValue("ParticipantIds", out var s2) && s2.Errors.Count > 0
+        || ViewData.ModelState.TryGetValue("TournamentParticipants", out var s3) && s3.Errors.Count > 0;
+}
+
+<form asp-controller="Tournaments"
+      asp-action="Create"
+      method="post"
+      id="createTournamentForm"
+      class="modal-shell">
+    @Html.AntiForgeryToken()
+
+    <div class="modal-shell__header">
+        <div class="modal-shell__title-wrap">
+            <h1 class="modal-shell__title" id="appModalTitle">Создать новый турнир</h1>
+        </div>
+        <button type="button" class="close-btn" data-modal-close aria-label="Закрыть">
+            <img src="~/icons/close.svg" alt="" class="ui-icon" width="16" height="16" />
+        </button>
+    </div>
+
+    <div class="modal-shell__body">
+        <div asp-validation-summary="ModelOnly" class="validation-summary-errors"></div>
+
+        <div class="field">
+            <label asp-for="StartDate" class="field__label">
+                <span>Дата начала</span>
+                <span class="field__required" aria-hidden="true">*</span>
+            </label>
+            <input asp-for="StartDate"
+                   type="date"
+                   max="@DateTime.Today.ToString("yyyy-MM-dd")"
+                   class="field__input @(hasStartDateError ? "field__input--error" : "")" />
+            <span class="field__hint">Название турнира формируется автоматически из даты начала</span>
+            <span asp-validation-for="StartDate" class="field__error"></span>
+        </div>
+
+        <div class="form-row">
+            <div class="field">
+                <label asp-for="Type" class="field__label">
+                    <span>Тип турнира</span>
+                    <span class="field__required" aria-hidden="true">*</span>
+                </label>
+                <select asp-for="Type"
+                        asp-items="Html.GetEnumSelectList<TournamentType>()"
+                        class="field__select"></select>
+                <span asp-validation-for="Type" class="field__error"></span>
+            </div>
+
+            <div class="field">
+                <label asp-for="Gender" class="field__label">
+                    <span>Тип команды</span>
+                    <span class="field__required" aria-hidden="true">*</span>
+                </label>
+                <select asp-for="Gender"
+                        asp-items="Html.GetEnumSelectList<TeamGender>()"
+                        class="field__select"></select>
+                <span asp-validation-for="Gender" class="field__error"></span>
+            </div>
+        </div>
+
+        <div class="form-row">
+            <div class="field">
+                <label asp-for="MatchesPerOpponent" class="field__label">
+                    <span>Встреч с каждым соперником</span>
+                    <span class="field__required" aria-hidden="true">*</span>
+                </label>
+                <select asp-for="MatchesPerOpponent" class="field__select">
+                    @for (var i = Tournament.MIN_MATCHES_COUNT; i <= Tournament.MAX_MATCHES_COUNT; i++)
+                    {
+                        <option value="@i">@i @(i == 1 ? "встреча" : i < 5 ? "встречи" : "встреч")</option>
+                    }
+                </select>
+                <span asp-validation-for="MatchesPerOpponent" class="field__error"></span>
+            </div>
+
+            <div class="field">
+                <label asp-for="PlayoffMatchesPerRound" class="field__label">
+                    <span>Матчей в плей-офф</span>
+                    <span class="field__required" aria-hidden="true">*</span>
+                </label>
+                <select asp-for="PlayoffMatchesPerRound" class="field__select">
+                    @for (var i = Tournament.MIN_MATCHES_COUNT; i <= Tournament.MAX_MATCHES_COUNT; i++)
+                    {
+                        <option value="@i">@i @(i == 1 ? "матч" : i < 5 ? "матча" : "матчей")</option>
+                    }
+                </select>
+                <span class="field__hint">Кроме финала</span>
+                <span asp-validation-for="PlayoffMatchesPerRound" class="field__error"></span>
+            </div>
+        </div>
+
+        <label class="check-item" for="HasThirdPlaceMatch">
+            <input asp-for="HasThirdPlaceMatch" type="checkbox" id="HasThirdPlaceMatch" />
+            <span>Матч за 3-е место</span>
+        </label>
+
+        <div class="field">
+            <div class="field__label">
+                <span>Участники и команды</span>
+                <span class="field__required" aria-hidden="true">*</span>
+            </div>
+
+            @if (Model.AvailableParticipants.Count == 0)
+            {
+                <div class="alert alert--info">
+                    <span>Сначала добавьте игроков в разделе <a asp-controller="Participants" asp-action="Index" style="text-decoration: underline;">«Участники»</a>.</span>
+                </div>
+            }
+            else
+            {
+                <div class="ui-table-wrap ui-table-wrap--scrollable" tabindex="0" role="region" aria-label="Выбор участников">
+                    <table class="ui-table">
+                        <thead>
+                            <tr>
+                                <th class="text-center" style="width: 44px;">
+                                    <label class="check-item" style="justify-content: center;">
+                                        <input type="checkbox"
+                                               id="selectAllParticipants"
+                                               aria-label="Выбрать всех участников (до @Tournament.MAX_PARTICIPANTS)" />
+                                    </label>
+                                </th>
+                                <th>Участник</th>
+                                <th>Команда</th>
+                                <th class="text-right" style="width: 82px;"></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var participant in Model.AvailableParticipants)
+                            {
+                                var isSelected = Model.ParticipantIds.Contains(participant.Id);
+                                var selectedTeam = Model.TeamNames.TryGetValue(participant.Id, out var tn) ? tn : null;
+                                <tr>
+                                    <td class="text-center">
+                                        <label class="check-item" style="justify-content: center;">
+                                            <input type="checkbox"
+                                                   class="participant-checkbox"
+                                                   name="ParticipantIds"
+                                                   value="@participant.Id"
+                                                   id="participant_@participant.Id"
+                                                   checked="@isSelected" />
+                                            <span class="sr-only">Выбрать @participant.Name</span>
+                                        </label>
+                                    </td>
+                                    <td class="fw-medium">
+                                        <label for="participant_@participant.Id" style="cursor: pointer;">@participant.Name</label>
+                                    </td>
+                                    <td>
+                                        <input type="hidden"
+                                               class="team-name-input"
+                                               name="TeamNames[@participant.Id]"
+                                               id="team_@participant.Id"
+                                               value="@selectedTeam"
+                                               disabled="@(!isSelected)" />
+                                        <span class="team-cell__text @(string.IsNullOrWhiteSpace(selectedTeam) ? "team-cell__text--empty" : "")"
+                                              id="team_label_@participant.Id">
+                                            @(string.IsNullOrWhiteSpace(selectedTeam) ? "Без команды" : selectedTeam)
+                                        </span>
+                                    </td>
+                                    <td class="text-right">
+                                        <span class="table-actions">
+                                            <button type="button"
+                                                    class="table-btn team-clear-trigger @(string.IsNullOrWhiteSpace(selectedTeam) ? "d-none" : "")"
+                                                    id="clear_team_@participant.Id"
+                                                    data-participant-id="@participant.Id"
+                                                    aria-label="Сбросить команду для @participant.Name"
+                                                    disabled="@(!isSelected)">
+                                                <img src="~/icons/close.svg" alt="" class="ui-icon ui-icon--muted" width="16" height="16" />
+                                            </button>
+                                            <button type="button"
+                                                    class="table-btn team-picker-trigger"
+                                                    id="pick_team_@participant.Id"
+                                                    data-participant-id="@participant.Id"
+                                                    data-participant-name="@participant.Name"
+                                                    aria-label="Выбрать команду для @participant.Name"
+                                                    disabled="@(!isSelected)">
+                                                <img src="~/icons/team.svg" alt="" class="ui-icon" width="16" height="16" />
+                                            </button>
+                                        </span>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+
+            <span class="field__hint">Выберите от @Tournament.MIN_PARTICIPANTS до @Tournament.MAX_PARTICIPANTS участников. Команда необязательна.</span>
+            @if (hasParticipantsError)
+            {
+                <span class="field__error">
+                    @string.Join(" ", ViewData.ModelState
+                        .Where(kv => kv.Key is "ParticipantIds" or "TournamentParticipants")
+                        .SelectMany(kv => kv.Value!.Errors)
+                        .Select(e => e.ErrorMessage))
+                </span>
+            }
+            <span id="createParticipantsError" class="field__error d-none" role="alert"></span>
+        </div>
+    </div>
+
+    <div class="modal-shell__footer">
+        <a asp-action="Index" class="btn btn--secondary" data-modal-close>Отмена</a>
+        <button type="submit" class="btn btn--primary" id="createTournamentSubmitBtn">
+            <img src="~/icons/check-circle.svg" alt="" class="ui-icon" width="16" height="16" />
+            <span>Сохранить турнир</span>
+        </button>
+    </div>
+
+    <partial name="Partials/_TeamPickerModal" model="new TeamPickerViewModel(Model.Teams, Model.Leagues)" />
+</form>

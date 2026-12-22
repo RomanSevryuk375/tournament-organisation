@@ -1,195 +1,189 @@
-@model IEnumerable<TournamentApp.Models.Tournament>
-
+@model TournamentIndexViewModel
 @{
     ViewData["Title"] = "Турниры";
-    var allParticipants = ViewBag.Participants as List<Participant> ?? [];
-    int? selectedParticipantCount = ViewBag.SelectedParticipantCount as int?;
-    var selectedParticipantIds = ViewBag.SelectedParticipantIds as List<int> ?? [];
-    var hasActiveFilters = selectedParticipantCount.HasValue || selectedParticipantIds.Count > 0;
 }
 
-@if (TempData["Error"] != null)
-{
-    <div class="alert alert-danger alert-dismissible fade show" role="alert">
-        @TempData["Error"]
-        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+<section class="page-title">
+    <div class="page-title__text">
+        <h1 class="page-title__heading">Турниры</h1>
+        <p class="page-title__subtitle">Управление турнирами, создание новых событий и просмотр существующих</p>
     </div>
-}
-
-@if (TempData["Success"] != null)
-{
-    <div class="alert alert-success alert-dismissible fade show" role="alert">
-        @TempData["Success"]
-        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    <div class="page-title__actions">
+        <button type="button"
+                class="btn btn--blue"
+                data-modal-url="@Url.Action("Create", "Tournaments")">
+            <img src="~/icons/plus.svg" alt="" class="ui-icon" width="16" height="16" />
+            <span>Создать турнир</span>
+        </button>
     </div>
-}
+</section>
 
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <h1>Турниры</h1>
-    <a asp-action="Create" class="btn btn-success">
-        <i class="bi bi-plus-circle"></i> Создать турнир
-    </a>
-</div>
+<div class="tournaments-layout">
+    <search class="filters-block" data-filters-block>
+        <button type="button"
+                class="filters-block__header"
+                data-filters-toggle
+                aria-expanded="true"
+                aria-controls="tournamentsFiltersBody">
+            <span class="filters-block__title-wrap">
+                <span>Фильтры</span>
+                @if (Model.ActiveFilterCount > 0)
+                {
+                    <span class="badge badge--green-fill">@Model.ActiveFilterCount</span>
+                }
+            </span>
+            <img src="~/icons/caret-up.svg" alt="" class="ui-icon ui-icon--muted filters-block__caret" width="16" height="16" />
+        </button>
 
-<search>
-    <div class="card mb-4">
-        <div class="card-body">
-            <form asp-action="Index" method="get" aria-labelledby="tournaments-filter-heading">
-                <h2 id="tournaments-filter-heading" class="h6 mb-3">Фильтр турниров</h2>
-                <div class="row g-3 align-items-start">
-                    <div class="col-md-4">
-                        <fieldset>
-                            <legend class="form-label fs-6 mb-2">Количество участников</legend>
-                            <div class="btn-group flex-wrap" role="group">
-                                <input type="radio" class="btn-check" name="participantCount" id="count_any" value="" autocomplete="off" checked="@(!selectedParticipantCount.HasValue)" />
-                                <label class="btn btn-outline-primary btn-sm" for="count_any">Любое</label>
+        <form asp-action="Index" method="get" id="tournamentsFiltersBody" class="filters-block__body">
+            <fieldset class="filter-group">
+                <legend class="filter-group__title">Кол-во участников</legend>
+                @foreach (var count in new[] { 2, 3, 4, 5, 6 })
+                {
+                    var isChecked = Model.SelectedParticipantCounts.Contains(count);
+                    <label class="check-item" for="filter_count_@count">
+                        <input type="checkbox"
+                               name="participantCounts"
+                               id="filter_count_@count"
+                               value="@count"
+                               checked="@isChecked" />
+                        <span>@count</span>
+                    </label>
+                }
+            </fieldset>
 
-                                @foreach (var countOption in new[] { 3, 4, 5 })
-                                {
-                                    <input type="radio" class="btn-check" name="participantCount" id="count_@countOption" value="@countOption" autocomplete="off" checked="@(selectedParticipantCount == countOption)" />
-                                    <label class="btn btn-outline-primary btn-sm" for="count_@countOption">@countOption</label>
-                                }
-                            </div>
-                        </fieldset>
-                    </div>
+            <fieldset class="filter-group">
+                <legend class="filter-group__title">Тип турнира</legend>
+                <label class="check-item" for="filter_type_any">
+                    <input type="radio"
+                           name="type"
+                           id="filter_type_any"
+                           value=""
+                           checked="@(!Model.SelectedType.HasValue)" />
+                    <span>Любой</span>
+                </label>
+                <label class="check-item" for="filter_type_5">
+                    <input type="radio"
+                           name="type"
+                           id="filter_type_5"
+                           value="@TournamentType.FiveVsFive"
+                           checked="@(Model.SelectedType == TournamentType.FiveVsFive)" />
+                    <span>5 на 5</span>
+                </label>
+                <label class="check-item" for="filter_type_5b">
+                    <input type="radio"
+                           name="type"
+                           id="filter_type_5b"
+                           value="@TournamentType.FiveVsFiveBig"
+                           checked="@(Model.SelectedType == TournamentType.FiveVsFiveBig)" />
+                    <span>5 на 5 с большими</span>
+                </label>
+                <label class="check-item" for="filter_type_11">
+                    <input type="radio"
+                           name="type"
+                           id="filter_type_11"
+                           value="@TournamentType.ElevenVsEleven"
+                           checked="@(Model.SelectedType == TournamentType.ElevenVsEleven)" />
+                    <span>11 на 11</span>
+                </label>
+            </fieldset>
 
-                    <div class="col-md-8">
-                        <fieldset aria-describedby="participants-filter-help">
-                            <legend class="form-label fs-6 mb-2">Участники</legend>
-                            @if (allParticipants.Count == 0)
-                            {
-                                <p class="text-muted small mb-0">Нет добавленных участников.</p>
-                            }
-                            else
-                            {
-                                <div class="d-flex flex-wrap gap-2">
-                                    @foreach (var participant in allParticipants)
-                                    {
-                                        var isChecked = selectedParticipantIds.Contains(participant.Id);
-                                        <input type="checkbox" class="btn-check" name="participantIds" id="filter_participant_@participant.Id" value="@participant.Id" autocomplete="off" checked="@isChecked" />
-                                        <label class="btn btn-outline-secondary btn-sm" for="filter_participant_@participant.Id">@participant.Name</label>
-                                    }
-                                </div>
-                            }
-                            <div id="participants-filter-help" class="form-text">Будут показаны турниры, в которых участвовали все выбранные игроки.</div>
-                        </fieldset>
-                    </div>
+            <fieldset class="filter-group">
+                <legend class="filter-group__title">Тип команды</legend>
+                <label class="check-item" for="filter_gender_any">
+                    <input type="radio"
+                           name="gender"
+                           id="filter_gender_any"
+                           value=""
+                           checked="@(!Model.SelectedGender.HasValue)" />
+                    <span>Любой</span>
+                </label>
+                <label class="check-item" for="filter_gender_men">
+                    <input type="radio"
+                           name="gender"
+                           id="filter_gender_men"
+                           value="@TeamGender.Men"
+                           checked="@(Model.SelectedGender == TeamGender.Men)" />
+                    <span>Мужские</span>
+                </label>
+                <label class="check-item" for="filter_gender_women">
+                    <input type="radio"
+                           name="gender"
+                           id="filter_gender_women"
+                           value="@TeamGender.Women"
+                           checked="@(Model.SelectedGender == TeamGender.Women)" />
+                    <span>Женские</span>
+                </label>
+            </fieldset>
+
+            <fieldset class="filter-group">
+                <div class="filter-group__header">
+                    <legend class="filter-group__title">Участники</legend>
+                    <span class="help-btn" title="Показываются турниры, где играли все выбранные участники." aria-label="Показываются турниры, где играли все выбранные участники.">
+                        <img src="~/icons/question.svg" alt="" class="ui-icon ui-icon--muted" width="16" height="16" />
+                    </span>
                 </div>
-
-                <div class="d-flex gap-2 mt-3">
-                    <button type="submit" class="btn btn-primary btn-sm">
-                        <i class="bi bi-funnel"></i> Применить
-                    </button>
-                    @if (hasActiveFilters)
+                @if (Model.Participants.Count == 0)
+                {
+                    <p class="filter-group__hint">Нет добавленных участников.</p>
+                }
+                else
+                {
+                    @foreach (var participant in Model.Participants)
                     {
-                        <a asp-action="Index" class="btn btn-outline-secondary btn-sm">
-                            <i class="bi bi-x-circle"></i> Сбросить
-                        </a>
+                        var isChecked = Model.SelectedParticipantIds.Contains(participant.Id);
+                        <label class="check-item" for="filter_participant_@participant.Id">
+                            <input type="checkbox"
+                                   name="participantIds"
+                                   id="filter_participant_@participant.Id"
+                                   value="@participant.Id"
+                                   checked="@isChecked" />
+                            <span>@participant.Name</span>
+                        </label>
                     }
-                </div>
-            </form>
-        </div>
-    </div>
-</search>
+                }
+            </fieldset>
 
-@if (!Model.Any())
-{
-    @if (hasActiveFilters)
-    {
-        <div class="alert alert-info">
-            <h4 class="alert-heading">По выбранным фильтрам турниры не найдены</h4>
-            <p class="mb-0">Попробуйте изменить условия или <a asp-action="Index" class="alert-link">сбросить фильтры</a>.</p>
-        </div>
-    }
-    else
-    {
-        <div class="alert alert-info">
-            <h4 class="alert-heading">Турниры не найдены</h4>
-            <p>Пока не создано ни одного турнира. <a asp-action="Create" class="alert-link">Создайте первый турнир</a>.</p>
-        </div>
-    }
-}
-else
-{
-    <div class="row">
-        @foreach (var tournament in Model)
+            <div class="filters-block__actions">
+                <button type="submit" class="btn btn--primary btn--full">Применить фильтры</button>
+                <a asp-action="Index" class="btn btn--secondary btn--full">Сбросить всё</a>
+            </div>
+        </form>
+    </search>
+
+    <div class="tournaments-layout__main">
+        @if (Model.Tournaments.Count == 0)
         {
-            <div class="col-md-6 col-lg-4 mb-4">
-                <div class="card h-100">
-                    <div class="card-body">
-                        <h5 class="card-title">@tournament.Name</h5>
-                        <p class="card-text text-muted">
-                            <small>
-                                <i class="bi bi-calendar"></i> @tournament.StartDate.ToString("dd.MM.yyyy")
-                                @if (tournament.EndDate.HasValue)
-                                {
-                                    <span> - @tournament.EndDate.Value.ToString("dd.MM.yyyy")</span>
-                                }
-                            </small>
-                        </p>
-                        @if (!string.IsNullOrEmpty(tournament.Description))
-                        {
-                            <p class="card-text">@tournament.Description</p>
-                        }
-                        <p class="card-text">
-                            <span class="badge bg-secondary me-1">@Html.DisplayFor(_ => tournament.Type)</span>
-                            <span class="badge bg-info text-dark">@Html.DisplayFor(_ => tournament.Gender)</span>
-                        </p>
-                        <p class="card-text">
-                            <small class="text-muted">
-                                <i class="bi bi-people"></i> @tournament.TournamentParticipants.Count участников
-                            </small>
-                            @if (tournament.TournamentParticipants.Any())
-                            {
-                                <br />
-                                <small class="text-muted">@string.Join(", ", tournament.TournamentParticipants.Select(tp => tp.Participant.Name))</small>
-                            }
-                        </p>
-                        
-                        @if (tournament.IsCompleted)
-                        {
-                            <div class="alert alert-success py-2 mb-2">
-                                <i class="bi bi-check-circle"></i> <strong>Турнир завершен</strong>
-                                @if (tournament.Winner != null)
-                                {
-                                    <br>
-                                    <i class="bi bi-trophy text-warning"></i> <strong>Победитель:</strong> @tournament.Winner.Name
-                                }
-                            </div>
-                        }
-                        else
-                        {
-                            <div class="alert alert-info py-2 mb-2">
-                                <i class="bi bi-clock"></i> <strong>Турнир в процессе</strong>
-                            </div>
-                        }
-                        <div class="d-flex justify-content-between align-items-center">
-                            <div class="btn-group" role="group">
-                                <a asp-action="Matches" asp-route-id="@tournament.Id" class="btn btn-outline-info btn-sm">
-                                    <i class="bi bi-list-check"></i> Матчи
-                                </a>
-                                <a asp-action="Standings" asp-route-id="@tournament.Id" class="btn btn-outline-success btn-sm">
-                                    <i class="bi bi-trophy"></i> Таблица
-                                </a>
-                            </div>
-                            <div class="dropdown">
-                                <button class="btn btn-outline-secondary btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown">
-                                    <i class="bi bi-three-dots"></i>
-                                </button>
-                                <ul class="dropdown-menu">
-                                    <li><a class="dropdown-item" asp-action="Edit" asp-route-id="@tournament.Id" asp-route-returnUrl="@(Context.Request.Path + Context.Request.QueryString)">
-                                        <i class="bi bi-pencil"></i> Редактировать
-                                    </a></li>
-                                    <li><hr class="dropdown-divider"></li>
-                                    <li><a class="dropdown-item text-danger" asp-action="Delete" asp-route-id="@tournament.Id">
-                                        <i class="bi bi-trash"></i> Удалить
-                                    </a></li>
-                                </ul>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+            if (Model.HasFilters)
+            {
+                <partial name="Partials/_EmptyCard" model='new EmptyCardViewModel(
+                    "search.svg",
+                    "По выбранным фильтрам турниры не найдены",
+                    "Попробуйте изменить параметры фильтрации или сбросить их.",
+                    "Сбросить фильтры",
+                    Url.Action("Index", "Tournaments"),
+                    IsModalAction: false,
+                    ActionVariant: "secondary")' />
+            }
+            else
+            {
+                <partial name="Partials/_EmptyCard" model='new EmptyCardViewModel(
+                    "tournament.svg",
+                    "Турниры не найдены",
+                    "Пока не создано ни одного турнира. Запустите первый турнир с автоматической генерацией расписания.",
+                    "Создать турнир",
+                    Url.Action("Create", "Tournaments"),
+                    IsModalAction: true)' />
+            }
+        }
+        else
+        {
+            <div class="cards-grid">
+                @foreach (var tournament in Model.Tournaments)
+                {
+                    <partial name="Partials/_TournamentCard" model="tournament" />
+                }
             </div>
         }
     </div>
-} 
+</div>

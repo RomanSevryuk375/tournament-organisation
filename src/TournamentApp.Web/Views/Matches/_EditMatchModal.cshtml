@@ -1,0 +1,90 @@
+@model EditMatchResultViewModel
+@{
+    var stageLabel = Model.MatchType switch
+    {
+        TournamentApp.Domain.Enums.MatchType.Group => "Групповой этап",
+        TournamentApp.Domain.Enums.MatchType.Playoff => "Полуфинал",
+        TournamentApp.Domain.Enums.MatchType.ThirdPlace => "Матч за 3-е место",
+        TournamentApp.Domain.Enums.MatchType.Final => "Финал",
+        _ => "Матч"
+    };
+    var hasHomeError = ViewData.ModelState.TryGetValue(nameof(Model.HomeScore), out var s1) && s1.Errors.Count > 0;
+    var hasAwayError = ViewData.ModelState.TryGetValue(nameof(Model.AwayScore), out var s2) && s2.Errors.Count > 0;
+}
+
+<form asp-controller="Matches"
+      asp-action="Edit"
+      asp-route-id="@Model.MatchId"
+      method="post"
+      class="modal-shell">
+    @Html.AntiForgeryToken()
+    <input type="hidden" asp-for="MatchId" />
+    <input type="hidden" asp-for="TournamentId" />
+
+    <div class="modal-shell__header">
+        <div class="modal-shell__title-wrap">
+            <h1 class="modal-shell__title" id="appModalTitle">Результат матча</h1>
+            <p class="modal-shell__subtitle">@Model.TournamentName · @stageLabel</p>
+        </div>
+        <button type="button" class="close-btn" data-modal-close aria-label="Закрыть">
+            <img src="~/icons/close.svg" alt="" class="ui-icon" width="16" height="16" />
+        </button>
+    </div>
+
+    <div class="modal-shell__body">
+        <div asp-validation-summary="ModelOnly" class="validation-summary-errors"></div>
+
+        <div class="score-editor">
+            <div class="score-editor__team score-editor__team--home">
+                <span class="match-team__name">@Model.HomeParticipantName</span>
+                <span class="badge badge--gray-stroke">@(string.IsNullOrWhiteSpace(Model.HomeTeamName) ? "Без команды" : Model.HomeTeamName)</span>
+            </div>
+
+            <div class="score-editor__team score-editor__team--away">
+                <span class="match-team__name">@Model.AwayParticipantName</span>
+                <span class="badge badge--gray-stroke">@(string.IsNullOrWhiteSpace(Model.AwayTeamName) ? "Без команды" : Model.AwayTeamName)</span>
+            </div>
+
+            <div class="score-editor__control score-editor__control--home">
+                <label asp-for="HomeScore" class="sr-only">Голы @Model.HomeParticipantName</label>
+                <input asp-for="HomeScore"
+                       type="number"
+                       min="0"
+                       max="100"
+                       class="field__input score-editor__input @(hasHomeError ? "field__input--error" : "")" />
+            </div>
+
+            <div class="score-editor__sep" aria-hidden="true">:</div>
+
+            <div class="score-editor__control score-editor__control--away">
+                <label asp-for="AwayScore" class="sr-only">Голы @Model.AwayParticipantName</label>
+                <input asp-for="AwayScore"
+                       type="number"
+                       min="0"
+                       max="100"
+                       class="field__input score-editor__input @(hasAwayError ? "field__input--error" : "")" />
+            </div>
+
+            <span asp-validation-for="HomeScore" class="field__error score-editor__error score-editor__error--home"></span>
+            <span asp-validation-for="AwayScore" class="field__error score-editor__error score-editor__error--away"></span>
+        </div>
+
+        <label class="check-item" for="matchIsCompleted">
+            <input asp-for="IsCompleted" type="checkbox" id="matchIsCompleted" />
+            <span>Матч завершён</span>
+        </label>
+        <p class="field__hint">Снимите отметку, чтобы сбросить результат матча.</p>
+    </div>
+
+    <div class="modal-shell__footer">
+        <a asp-controller="Tournaments"
+           asp-action="Matches"
+           asp-route-id="@Model.TournamentId"
+           class="btn btn--secondary"
+           data-modal-close>Отмена</a>
+        <button type="submit" class="btn btn--primary">
+            <img src="~/icons/check-circle.svg" alt="" class="ui-icon" width="16" height="16" />
+            <span>Сохранить результат</span>
+        </button>
+    </div>
+</form>

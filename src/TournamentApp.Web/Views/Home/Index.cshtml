@@ -1,47 +1,78 @@
 @{
-    ViewData["Title"] = "Система проведения турниров";
+    ViewData["Title"] = "Главная";
 }
 
-<div class="text-center">
-    <h1 class="display-4">Система проведения турниров</h1>
-</div>
+<section class="page-title">
+    <div class="page-title__text">
+        <h1 class="page-title__heading">Система проведения турниров</h1>
+        <p class="page-title__subtitle">Собирай друзей с геймпадами, распределяй команды по звёздам и отслеживай плей-офф и рекорды без ручных подсчётов</p>
+    </div>
+</section>
 
-<div class="row mt-4">
-    <div class="col-md-6 col-lg-3 mb-3">
-        <div class="card h-100">
-            <div class="card-body">
-                <h5 class="card-title">Турниры</h5>
-                <p class="card-text">Управление турнирами, создание новых событий и просмотр существующих.</p>
-                <a asp-controller="Tournaments" asp-action="Index" class="btn btn-primary">Перейти к турнирам</a>
+<section class="home-grid" aria-label="Разделы системы">
+    <article class="section-card section-card--blue">
+        <div class="section-card__top">
+            <div class="section-card__heading">
+                <img src="~/icons/trophy.svg" alt="" class="ui-icon ui-icon--28" width="28" height="28" />
+                <h2 class="section-card__title">Создать турнир</h2>
             </div>
+            <p class="section-card__desc">Создать новый турнир с участниками и автоматической генерацией матчей</p>
         </div>
-    </div>
-    <div class="col-md-6 col-lg-3 mb-3">
-        <div class="card h-100">
-            <div class="card-body">
-                <h5 class="card-title">Участники</h5>
-                <p class="card-text">Управление участниками турниров, добавление новых игроков.</p>
-                <a asp-controller="Participants" asp-action="Index" class="btn btn-primary">Перейти к участникам</a>
-            </div>
+        <div class="section-card__actions">
+            <button type="button"
+                    class="btn btn--blue btn--full"
+                    data-modal-url="@Url.Action("Create", "Tournaments")">
+                <img src="~/icons/plus.svg" alt="" class="ui-icon" width="16" height="16" />
+                <span>Создать турнир</span>
+            </button>
         </div>
-    </div>
-    <div class="col-md-6 col-lg-3 mb-3">
-        <div class="card h-100">
-            <div class="card-body">
-                <h5 class="card-title">Команды</h5>
-                <p class="card-text">Каталог мужских и женских команд по странам и лигам с рейтингом звёзд.</p>
-                <a asp-controller="Teams" asp-action="Index" class="btn btn-primary">Перейти к командам</a>
-            </div>
-        </div>
-    </div>
-    <div class="col-md-6 col-lg-3 mb-3">
-        <div class="card h-100">
-            <div class="card-body">
-                <h5 class="card-title">Создать турнир</h5>
-                <p class="card-text">Создать новый турнир с участниками и автоматической генерацией матчей.</p>
-                <a asp-controller="Tournaments" asp-action="Create" class="btn btn-success">Создать турнир</a>
-            </div>
-        </div>
-    </div>
-</div>
+    </article>
 
+    <article class="section-card">
+        <div class="section-card__top">
+            <div class="section-card__heading">
+                <img src="~/icons/tournament.svg" alt="" class="ui-icon ui-icon--28 ui-icon--green" width="28" height="28" />
+                <h2 class="section-card__title">Турниры</h2>
+            </div>
+            <p class="section-card__desc">Управление турнирами, создание новых событий и просмотр существующих</p>
+        </div>
+        <div class="section-card__actions">
+            <a asp-controller="Tournaments" asp-action="Index" class="btn btn--secondary btn--full">
+                <span>Перейти к турнирам</span>
+                <img src="~/icons/arrow-right.svg" alt="" class="ui-icon" width="16" height="16" />
+            </a>
+        </div>
+    </article>
+
+    <article class="section-card">
+        <div class="section-card__top">
+            <div class="section-card__heading">
+                <img src="~/icons/participant.svg" alt="" class="ui-icon ui-icon--28 ui-icon--green" width="28" height="28" />
+                <h2 class="section-card__title">Участники</h2>
+            </div>
+            <p class="section-card__desc">Управление участниками турниров, добавление новых игроков</p>
+        </div>
+        <div class="section-card__actions">
+            <a asp-controller="Participants" asp-action="Index" class="btn btn--secondary btn--full">
+                <span>Перейти к участникам</span>
+                <img src="~/icons/arrow-right.svg" alt="" class="ui-icon" width="16" height="16" />
+            </a>
+        </div>
+    </article>
+
+    <article class="section-card">
+        <div class="section-card__top">
+            <div class="section-card__heading">
+                <img src="~/icons/team.svg" alt="" class="ui-icon ui-icon--28 ui-icon--green" width="28" height="28" />
+                <h2 class="section-card__title">Команды</h2>
+            </div>
+            <p class="section-card__desc">Каталог мужских и женских команд по странам и лигам с рейтингом звёзд</p>
+        </div>
+        <div class="section-card__actions">
+            <a asp-controller="Teams" asp-action="Index" class="btn btn--secondary btn--full">
+                <span>Перейти к командам</span>
+                <img src="~/icons/arrow-right.svg" alt="" class="ui-icon" width="16" height="16" />
+            </a>
+        </div>
+    </article>
+</section>
